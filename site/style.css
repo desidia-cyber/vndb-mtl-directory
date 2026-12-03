@@ -205,17 +205,13 @@ select {
 }
 
 .brand-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
+  display: block;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-  font-weight: 600;
-  font-size: 13px;
-  letter-spacing: 0.02em;
+  object-fit: cover;
+  background: #141414;
+  border: 1px solid var(--color-borders-subtle);
   flex-shrink: 0;
   user-select: none;
 }
