@@ -1,0 +1,59 @@
+# VNDB MTL Directory (Auto-Updating Static Website + Optional Userscript)
+
+VNDB excludes machine-translated (`mtl = true`) releases from language filters (`lang = en`, etc.) on both `https://vndb.org/v` and the Kana API, and provides no `mtl` filter.
+
+This project provides a **free, self-updating static website hosted on GitHub Pages** so anyone can browse, search, and filter all AI / MTL visual novel translations on VNDB directly in their browser — **no browser extensions, no userscripts, no server to pay for, and zero VNDB API hammering**.
+
+---
+
+## How It Works
+
+1. **Once per day (10:30 UTC)** — right after VNDB publishes its daily dump — GitHub Actions runs [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml).
+2. [`scripts/build-site-data.mjs`](./scripts/build-site-data.mjs) downloads VNDB's official daily dump (`https://dl.vndb.org/dump/vndb-db-latest.tar.zst`) **once**, extracts all VNs with at least one `mtl = true` release (along with titles, ratings, vote counts, length, platforms, non-spoiler tags, cover image IDs, NSFW flags, human-translated languages, and MTL release links), and writes:
+   - `site/data/catalog.json` — rich catalog for the website
+   - `site/data/mtl-index.json` — compact index compatible with the optional userscript
+3. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
+4. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
+
+## Website Features
+
+- **Instant search**: Search by English/romanized title, original title (Japanese/Chinese/etc.), aliases, VN ID (`v1278`), or MTL release name.
+- **Language selector**: Defaults to English (`en`), with every MTL language on VNDB and live VN counts.
+- **MTL-Only filter**: Isolate VNs whose *only* translation in that language is MTL (no human translation exists yet).
+- **Rich filters**: Release type (Complete / Patch / Full / Unofficial / Official MTL), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
+- **Grid & Table views**, **NSFW cover blur** (on by default, click any cover to reveal), and **shareable URL filters**.
+
+---
+
+## Host It Free on GitHub Pages (2-Minute Setup)
+
+1. **Create a public GitHub repository** (e.g. `vndb-mtl-directory`) and push this project to the `main` branch.
+2. In your GitHub repo, go to **Settings → Pages**:
+   - Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Go to the **Actions** tab, select **Build & Deploy VNDB MTL Website to GitHub Pages**, and click **Run workflow** to trigger the first build immediately.
+4. After ~1–2 minutes, your site will be live at:
+   ```
+   https://<your-username>.github.io/<repo-name>/
+   ```
+   From then on, it updates **automatically every day at 10:30 UTC** for free.
+
+---
+
+## Local Development / Testing
+
+If you have `curl`, `tar`, and `zstd` installed (e.g., WSL, macOS, Linux, or Windows with zstd):
+
+```bash
+node scripts/build-site-data.mjs --out-dir site/data
+npx serve site
+```
+
+---
+
+## Optional: VNDB.org Userscript
+
+If you also want MTL search directly inside `https://vndb.org/v`, [`vndb-mtl-search.user.js`](./vndb-mtl-search.user.js) is included in this repository. Once your GitHub Pages site is live, you can point the userscript's **Index & Sync → Option 2** URL to:
+
+```
+https://<your-username>.github.io/<repo-name>/data/mtl-index.json
+```

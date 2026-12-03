@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VNDB MTL Directory — Search AI &amp; Machine-Translated Visual Novels</title>
+  <meta name="description" content="Search and filter AI / Machine-Translated (MTL) visual novel releases on VNDB. Updated daily from VNDB's official database dump." />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-badge">MTL</span>
+        <div>
+          <h1>VNDB MTL Directory</h1>
+          <p class="subtitle">Search &amp; filter AI / machine-translated visual novels hidden from VNDB search</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <div id="db-status" class="status-pill">Loading catalog...</div>
+        <label class="nsfw-toggle" title="Blur covers flagged as suggestive/explicit or violent on VNDB">
+          <input type="checkbox" id="opt-blur-nsfw" checked />
+          <span>Blur NSFW covers</span>
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls-card" aria-label="Search and Filters">
+      <div class="search-row">
+        <div class="search-input-wrap">
+          <input
+            type="search"
+            id="f-query"
+            placeholder="Search by title, Japanese title, alias, VN ID (e.g. v1278), or release name..."
+            autocomplete="off"
+          />
+          <button type="button" id="btn-clear-q" class="icon-btn hidden" title="Clear search">&times;</button>
+        </div>
+        <select id="f-lang" aria-label="MTL Language" title="MTL translation language"></select>
+        <select id="f-sort" aria-label="Sort by" title="Sort results">
+          <option value="mtl_date">Sort: Latest MTL Release</option>
+          <option value="rating">Sort: Bayesian Rating</option>
+          <option value="votes">Sort: Popularity (Votes)</option>
+          <option value="vn_date">Sort: VN Release Date</option>
+          <option value="title">Sort: Title (A–Z)</option>
+        </select>
+        <div class="view-toggle" role="group" aria-label="View mode">
+          <button type="button" id="btn-view-grid" class="active" title="Cover Grid View">Grid</button>
+          <button type="button" id="btn-view-table" title="Compact Table View">Table</button>
+        </div>
+      </div>
+
+      <div class="filters-row">
+        <label class="filter-group">
+          <span>Translation</span>
+          <select id="f-scope">
+            <option value="all">All MTL VNs</option>
+            <option value="mtl-only">MTL-Only (No human TL)</option>
+            <option value="has-human">Also has Human TL</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          <span>Release Type</span>
+          <select id="f-reltype">
+            <option value="any">Any MTL release</option>
+            <option value="complete">Complete only</option>
+            <option value="patch">Patch only</option>
+            <option value="full">Full release only</option>
+            <option value="unofficial">Unofficial only</option>
+            <option value="official">Official MTL only</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          <span>Length</span>
+          <select id="f-length">
+            <option value="any">Any length</option>
+            <option value="1">Very short (&lt;2h)</option>
+            <option value="2">Short (2–10h)</option>
+            <option value="3">Medium (10–30h)</option>
+            <option value="4">Long (30–50h)</option>
+            <option value="5">Very long (&gt;50h)</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          <span>Platform</span>
+          <select id="f-platform">
+            <option value="any">Any platform</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          <span>Min Rating</span>
+          <select id="f-minrating">
+            <option value="0">Any</option>
+            <option value="500">5.0+</option>
+            <option value="600">6.0+</option>
+            <option value="650">6.5+</option>
+            <option value="700">7.0+</option>
+            <option value="750">7.5+</option>
+            <option value="800">8.0+</option>
+          </select>
+        </label>
+
+        <label class="filter-group">
+          <span>Min Votes</span>
+          <select id="f-minvotes">
+            <option value="0">Any</option>
+            <option value="10">10+</option>
+            <option value="50">50+</option>
+            <option value="100">100+</option>
+            <option value="300">300+</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="tags-row">
+        <div class="tag-picker">
+          <input
+            type="text"
+            id="f-tag-input"
+            placeholder="Filter by tag (e.g. Romance, Mystery, Sci-Fi)... Prefix '-' to exclude"
+            autocomplete="off"
+          />
+          <div id="tag-suggestions" class="tag-suggestions hidden"></div>
+        </div>
+        <div id="active-tags" class="active-tags"></div>
+        <button type="button" id="btn-reset" class="btn-secondary hidden">Reset all filters</button>
+      </div>
+    </section>
+
+    <div class="results-bar">
+      <div id="results-summary" class="results-summary"></div>
+      <div id="pagination-top" class="pagination"></div>
+    </div>
+
+    <div id="error-banner" class="error-banner hidden"></div>
+    <div id="results-container" class="results-grid"></div>
+
+    <div class="results-bar bottom-bar">
+      <div id="results-summary-bottom" class="results-summary"></div>
+      <div id="pagination-bottom" class="pagination"></div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>
+        Data sourced daily from <a href="https://vndb.org/d14" target="_blank" rel="noopener">VNDB's official database dump</a>
+        (licensed under ODbL / DbCL). Zero live scraping or API hammering.
+      </p>
+      <p>
+        <a href="data/mtl-index.json" target="_blank" rel="noopener">Raw JSON index (for userscript)</a>
+        &middot;
+        <a href="https://vndb.org/v" target="_blank" rel="noopener">VNDB.org</a>
+      </p>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
