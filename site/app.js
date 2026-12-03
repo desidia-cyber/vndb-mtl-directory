@@ -57,6 +57,8 @@
   };
 
   const ADMIN_DRAFT_KEY = 'vndb_mtl_admin_drafts_v1';
+  const BLUR_PREF_KEY = 'vndb_mtl_blur_nsfw_v1';
+  const BLUR_PREF_TTL_MS = 24 * 60 * 60 * 1000;
   const RAW_OVERRIDES_URL =
     'https://raw.githubusercontent.com/desidia-cyber/vndb-mtl-directory/main/overrides/models.json';
 
@@ -152,6 +154,39 @@
       }
     } catch {
       state.adminDrafts = {};
+    }
+  }
+
+  // Remember the blur-NSFW choice for 24 hours (per browser).
+  function loadBlurPref() {
+    try {
+      const raw = localStorage.getItem(BLUR_PREF_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.value === 'boolean' &&
+        typeof parsed.savedAt === 'number' &&
+        Date.now() - parsed.savedAt < BLUR_PREF_TTL_MS
+      ) {
+        state.blurNsfw = parsed.value;
+      } else {
+        localStorage.removeItem(BLUR_PREF_KEY);
+      }
+    } catch {
+      // storage unavailable: keep default
+    }
+    if (el.blurNsfw) el.blurNsfw.checked = state.blurNsfw;
+  }
+
+  function saveBlurPref() {
+    try {
+      localStorage.setItem(
+        BLUR_PREF_KEY,
+        JSON.stringify({ value: state.blurNsfw, savedAt: Date.now() })
+      );
+    } catch {
+      // ignore storage errors
     }
   }
 
@@ -968,6 +1003,7 @@
 
     el.blurNsfw.addEventListener('change', () => {
       state.blurNsfw = el.blurNsfw.checked;
+      saveBlurPref();
       renderResults();
     });
 
@@ -1054,6 +1090,7 @@
 
   async function init() {
     loadAdminDrafts();
+    loadBlurPref();
     readUrlState();
     wireEvents();
 
