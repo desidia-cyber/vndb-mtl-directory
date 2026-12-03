@@ -155,7 +155,6 @@
     pagBottom: document.getElementById('pagination-bottom'),
     errorBanner: document.getElementById('error-banner'),
     container: document.getElementById('results-container'),
-    adminToggle: document.getElementById('btn-admin-toggle'),
     adminBar: document.getElementById('admin-bar'),
     adminDraftCount: document.getElementById('admin-draft-count'),
     adminCopy: document.getElementById('btn-admin-copy'),
@@ -1698,13 +1697,6 @@
       state.tagInherit = true;
       syncControlsFromState();
       applyFilters(true);
-    });
-
-    el.adminToggle.addEventListener('click', () => {
-      state.adminMode = !state.adminMode;
-      updateAdminBar();
-      writeUrlState();
-      renderResults();
     });
 
     el.adminExit.addEventListener('click', () => {
