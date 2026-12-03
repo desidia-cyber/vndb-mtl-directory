@@ -22,12 +22,229 @@ import os from 'node:os';
 const DUMP_URL = 'https://dl.vndb.org/dump/vndb-db-latest.tar.zst';
 
 function parseArgs(argv) {
-  const args = { dumpDir: null, outDir: 'site/data' };
+  const args = { dumpDir: null, outDir: 'site/data', overrides: 'overrides/models.json' };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--dump-dir' && argv[i + 1]) args.dumpDir = argv[++i];
     else if (argv[i] === '--out-dir' && argv[i + 1]) args.outDir = argv[++i];
+    else if (argv[i] === '--overrides' && argv[i + 1]) args.overrides = argv[++i];
   }
   return args;
+}
+
+function loadOverrides(overridesPath) {
+  const empty = { releases: {}, vns: {} };
+  if (!overridesPath || !fs.existsSync(overridesPath)) return empty;
+  try {
+    const raw = JSON.parse(fs.readFileSync(overridesPath, 'utf8'));
+    return {
+      releases: raw && typeof raw.releases === 'object' && raw.releases ? raw.releases : {},
+      vns: raw && typeof raw.vns === 'object' && raw.vns ? raw.vns : {},
+    };
+  } catch (err) {
+    console.warn(`Warning: failed to parse overrides file ${overridesPath}:`, err.message);
+    return empty;
+  }
+}
+
+function cleanModelName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ');
+}
+
+function modelFamily(modelName) {
+  const m = String(modelName || '').toLowerCase();
+  if (/claude|opus|sonnet|haiku/.test(m)) return 'Claude';
+  if (/\bgpt\b|chatgpt|\bsol\b|\bastra\b|\bo[134](?:\b|-)/.test(m)) return 'GPT / OpenAI';
+  if (/gemini/.test(m)) return 'Gemini';
+  if (/deepseek/.test(m)) return 'DeepSeek';
+  if (/grok/.test(m)) return 'Grok';
+  if (/\bglm\b/.test(m)) return 'GLM';
+  if (/qwen/.test(m)) return 'Qwen';
+  if (/gemma/.test(m)) return 'Gemma';
+  if (/llama/.test(m)) return 'Llama';
+  if (/mistral|mixtral/.test(m)) return 'Mistral';
+  if (/kimi|moonshot/.test(m)) return 'Kimi';
+  if (/minimax/.test(m)) return 'MiniMax';
+  if (/sakura/.test(m)) return 'SakuraLLM';
+  if (/deepl/.test(m)) return 'DeepL';
+  if (/sugoi/.test(m)) return 'Sugoi';
+  if (/google translate|google mtl|\bgtl\b/.test(m)) return 'Google Translate';
+  if (/papago|yandex|bing|baidu|systran|nllb|mtl engine|translation engine/.test(m)) return 'Other MT';
+  return 'Other';
+}
+
+/**
+ * Extracts normalized AI / MT model names from VNDB release notes.
+ * Strips URLs and BBCode tags first to avoid false positives.
+ */
+function extractModelsFromNotes(rawNotes) {
+  if (!rawNotes) return [];
+  const text = rawNotes
+    .replace(/\[url=[^\]]*\]/gi, ' ')
+    .replace(/\[\/?url\]/gi, ' ')
+    .replace(/https?:\/\/\S+/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!text) return [];
+
+  const found = new Set();
+
+  // Helper to collect regex matches with a normalizer
+  const matchAll = (re, fmt) => {
+    for (const m of text.matchAll(re)) {
+      const val = cleanModelName(fmt(m));
+      if (val) found.add(val);
+    }
+  };
+
+  // --- Claude (Opus / Sonnet / Haiku / Claude X.Y) ---
+  let hasSpecificClaude = false;
+  matchAll(
+    /\b(?:claude[\s-]*)?(opus|sonnet|haiku)[\s-]*(\d+(?:\.\d+)?)\b/gi,
+    (m) => {
+      hasSpecificClaude = true;
+      const tier = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+      return `Claude ${tier} ${m[2]}`;
+    }
+  );
+  matchAll(
+    /\bclaude[\s-]*(\d+(?:\.\d+)?)(?:[\s-]*(opus|sonnet|haiku))?\b/gi,
+    (m) => {
+      hasSpecificClaude = true;
+      if (m[2]) {
+        const tier = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+        return `Claude ${tier} ${m[1]}`;
+      }
+      return `Claude ${m[1]}`;
+    }
+  );
+  if (!hasSpecificClaude && /\bclaude\b/i.test(text)) {
+    found.add('Claude');
+  }
+
+  // --- GPT / OpenAI (GPT-4o, GPT-5, GPT-6 Astra, GPT Sol 6.2, Sol 6.2, Astra 6.2, o1/o3/o4, ChatGPT) ---
+  let hasSpecificGpt = false;
+  matchAll(
+    /\bgpt[\s-]*(sol|astra)[\s-]*(\d+(?:\.\d+)?)\b/gi,
+    (m) => {
+      hasSpecificGpt = true;
+      const sub = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+      return `GPT ${sub} ${m[2]}`;
+    }
+  );
+  matchAll(
+    /\bgpt[\s-]*(\d+(?:\.\d+)?[a-z]?)(?:[\s-]*(mini|nano|turbo|pro|astra|sol))?\b/gi,
+    (m) => {
+      hasSpecificGpt = true;
+      const ver = m[1].toLowerCase();
+      if (m[2]) {
+        const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+        return `GPT-${ver} ${suf}`;
+      }
+      return `GPT-${ver}`;
+    }
+  );
+  // Standalone "Sol 6.2" or "Astra 6.2" (common in 2026 VNDB notes)
+  matchAll(/\b(sol|astra)[\s-]+(\d+\.\d+)\b/gi, (m) => {
+    hasSpecificGpt = true;
+    const sub = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    return `GPT ${sub} ${m[2]}`;
+  });
+  matchAll(/\bopenai[\s-]*(o[134](?:-mini|-pro)?)\b/gi, (m) => {
+    hasSpecificGpt = true;
+    return `OpenAI ${m[1].toLowerCase()}`;
+  });
+  if (!hasSpecificGpt && /\b(?:chatgpt|gpt)\b/i.test(text)) {
+    found.add('ChatGPT / GPT');
+  }
+
+  // --- Gemini (Gemini 4 Neon, Gemini Carbon, Gemini 2.5 Pro/Flash, etc.) ---
+  let hasSpecificGemini = false;
+  matchAll(
+    /\bgemini[\s-]+(\d+(?:\.\d+)?)[\s-]*(pro|flash|ultra|neon|carbon|lite)?\b/gi,
+    (m) => {
+      hasSpecificGemini = true;
+      if (m[2]) {
+        const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+        return `Gemini ${m[1]} ${suf}`;
+      }
+      return `Gemini ${m[1]}`;
+    }
+  );
+  matchAll(/\bgemini[\s-]+(neon|carbon|pro|flash|ultra)\b/gi, (m) => {
+    hasSpecificGemini = true;
+    const suf = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
+    return `Gemini ${suf}`;
+  });
+  if (!hasSpecificGemini && /\bgemini\b/i.test(text)) {
+    found.add('Gemini');
+  }
+
+  // --- DeepSeek ---
+  let hasSpecificDs = false;
+  matchAll(/\bdeepseek[\s-]*(?:v[\s-]*)?(\d+(?:\.\d+)?|r\d+(?:\.\d+)?)\b/gi, (m) => {
+    hasSpecificDs = true;
+    const v = m[1].toUpperCase();
+    return /^R/.test(v) ? `DeepSeek ${v}` : `DeepSeek ${v}`;
+  });
+  if (!hasSpecificDs && /\bdeepseek\b/i.test(text)) {
+    found.add('DeepSeek');
+  }
+
+  // --- Grok ---
+  let hasSpecificGrok = false;
+  matchAll(/\bgrok[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => {
+    hasSpecificGrok = true;
+    return `Grok ${m[1]}`;
+  });
+  if (!hasSpecificGrok && /\bgrok\b/i.test(text)) {
+    found.add('Grok');
+  }
+
+  // --- GLM ---
+  let hasSpecificGlm = false;
+  matchAll(/\b(?:chat)?glm[\s-]*(\d+(?:\.\d+)?)(?:[\s-]*(flash|air|plus|pro))?\b/gi, (m) => {
+    hasSpecificGlm = true;
+    if (m[2]) {
+      const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
+      return `GLM-${m[1]} ${suf}`;
+    }
+    return `GLM-${m[1]}`;
+  });
+  if (!hasSpecificGlm && /\b(?:chatglm|glm)\b/i.test(text)) {
+    found.add('GLM');
+  }
+
+  // --- Qwen ---
+  let hasSpecificQwen = false;
+  matchAll(/\bqwen[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => {
+    hasSpecificQwen = true;
+    return `Qwen ${m[1]}`;
+  });
+  if (!hasSpecificQwen && /\bqwen\b/i.test(text)) {
+    found.add('Qwen');
+  }
+
+  // --- Gemma / Llama / Mistral / Kimi / MiniMax / SakuraLLM ---
+  matchAll(/\bgemma[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => `Gemma ${m[1]}`);
+  if (![...found].some((x) => x.startsWith('Gemma')) && /\bgemma\b/i.test(text)) found.add('Gemma');
+
+  matchAll(/\bllama[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => `Llama ${m[1]}`);
+  if (![...found].some((x) => x.startsWith('Llama')) && /\bllama\b/i.test(text)) found.add('Llama');
+
+  if (/\bmistral|mixtral\b/i.test(text)) found.add('Mistral');
+  if (/\bkimi\b/i.test(text)) found.add('Kimi');
+  if (/\bminimax\b/i.test(text)) found.add('MiniMax');
+  if (/\bsakura(?:llm)?\b/i.test(text)) found.add('SakuraLLM');
+
+  // --- Classic MT engines ---
+  if (/\bdeepl\b/i.test(text)) found.add('DeepL');
+  if (/\bsugoi(?:\s*translator)?\b/i.test(text)) found.add('Sugoi Translator');
+  if (/\bgoogle\s*(?:translate|tl|mtl)\b/i.test(text)) found.add('Google Translate');
+  if (/\bpapago\b/i.test(text)) found.add('Papago');
+  if (/\byandex(?:\s*translate)?\b/i.test(text)) found.add('Yandex Translate');
+  if (/\btranslation engine generation\s*v\b/i.test(text)) found.add('Translation Engine Gen V');
+
+  return Array.from(found).slice(0, 6);
 }
 
 function unescapePg(val) {
@@ -234,12 +451,14 @@ async function main() {
     // Free humanReleaseLangs memory
     humanReleaseLangs.clear();
 
-    // 3. Scan db/releases -> metadata for all releases linked to MTL VNs
+    // 3. Scan db/releases -> metadata + notes for all releases linked to MTL VNs
+    const overrides = loadOverrides(args.overrides);
     const rCol = readHeaderMap(workDir, 'releases');
-    /** @type {Map<string, { patch: boolean, official: boolean, released: number, title: string }>} */
+    /** @type {Map<string, { patch: boolean, official: boolean, released: number, title: string, models: string[] }>} */
     const mtlReleaseMeta = new Map();
     /** @type {Map<string, number>} vid -> earliest release date (YYYYMMDD) */
     const vnEarliestDate = new Map();
+    let releasesWithModels = 0;
 
     await readTsv(path.join(workDir, 'db', 'releases'), (cols) => {
       const rid = cols[rCol.id];
@@ -248,11 +467,21 @@ async function main() {
 
       const released = toIntDate(cols[rCol.released]);
       if (mtlReleaseLangs.has(rid)) {
+        const notes = rCol.notes !== undefined ? unescapePg(cols[rCol.notes]) : '';
+        const overrideModels = Array.isArray(overrides.releases[rid])
+          ? overrides.releases[rid].map(cleanModelName).filter(Boolean)
+          : null;
+        const models = overrideModels && overrideModels.length > 0
+          ? overrideModels
+          : extractModelsFromNotes(notes);
+        if (models.length > 0) releasesWithModels++;
+
         mtlReleaseMeta.set(rid, {
           patch: cols[rCol.patch] === 't',
           official: cols[rCol.official] === 't',
           released,
           title: rCol.title !== undefined ? unescapePg(cols[rCol.title]) : '',
+          models,
         });
       }
 
@@ -265,6 +494,7 @@ async function main() {
         }
       }
     });
+    console.log(`Detected AI/MT model info on ${releasesWithModels.toLocaleString()} MTL releases.`);
 
     // 4. Optional: db/releases_platforms -> platforms per MTL VN
     /** @type {Map<string, Set<string>>} */
@@ -428,6 +658,8 @@ async function main() {
     const usedTags = {};
     const byLangIndex = {};
     const langCounts = {};
+    const modelCounts = {};
+    const familyCounts = {};
     const vnsOut = [];
 
     for (const vid of mtlVnIds) {
@@ -448,12 +680,16 @@ async function main() {
 
       const links = vnMtlRelLinks.get(vid) || [];
       const mtlByLang = {};
+      const vnOverrideModels = Array.isArray(overrides.vns[vid])
+        ? overrides.vns[vid].map(cleanModelName).filter(Boolean)
+        : [];
 
       for (const { rid, rtype } of links) {
         const langsMap = mtlReleaseLangs.get(rid);
         if (!langsMap) continue;
-        const meta = mtlReleaseMeta.get(rid) || { patch: false, official: false, released: 0, title: '' };
+        const meta = mtlReleaseMeta.get(rid) || { patch: false, official: false, released: 0, title: '', models: [] };
         const isComplete = rtype === 'complete';
+        const relModels = meta.models && meta.models.length > 0 ? meta.models : vnOverrideModels;
 
         for (const [lang, relTitle] of langsMap.entries()) {
           if (!mtlByLang[lang]) {
@@ -468,17 +704,34 @@ async function main() {
           if (meta.released > e.d) e.d = meta.released;
 
           if (!e.r.some((x) => x[0] === rid)) {
-            e.r.push([
+            const relTuple = [
               rid,
               (relTitle || meta.title || rid).slice(0, 100),
               meta.patch ? 1 : 0,
               meta.official ? 1 : 0,
               isComplete ? 1 : 0,
               meta.released,
-            ]);
+            ];
+            if (relModels.length > 0) relTuple.push(relModels);
+            e.r.push(relTuple);
           }
         }
       }
+
+      // Count unique models/families per VN for stats
+      const vnModelsSeen = new Set();
+      const vnFamiliesSeen = new Set();
+      for (const e of Object.values(mtlByLang)) {
+        for (const rel of e.r) {
+          const mods = rel[6] || [];
+          for (const m of mods) {
+            vnModelsSeen.add(m);
+            vnFamiliesSeen.add(modelFamily(m));
+          }
+        }
+      }
+      for (const m of vnModelsSeen) modelCounts[m] = (modelCounts[m] || 0) + 1;
+      for (const f of vnFamiliesSeen) familyCounts[f] = (familyCounts[f] || 0) + 1;
 
       // Sort each language's releases newest first and cap at 12
       for (const [lang, e] of Object.entries(mtlByLang)) {
@@ -557,7 +810,10 @@ async function main() {
       stats: {
         totalVns: vnsOut.length,
         totalMtlReleases: mtlReleaseLangs.size,
+        releasesWithModels,
         byLang: langCounts,
+        models: modelCounts,
+        modelFamilies: familyCounts,
       },
       tags: usedTags,
       vns: vnsOut,

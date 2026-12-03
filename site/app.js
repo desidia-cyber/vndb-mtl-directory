@@ -56,6 +56,10 @@
     oth: 'Other',
   };
 
+  const ADMIN_DRAFT_KEY = 'vndb_mtl_admin_drafts_v1';
+  const RAW_OVERRIDES_URL =
+    'https://raw.githubusercontent.com/desidia-cyber/vndb-mtl-directory/main/overrides/models.json';
+
   const state = {
     catalog: null,
     vns: [],
@@ -67,6 +71,8 @@
     blurNsfw: true,
     q: '',
     lang: 'en',
+    model: 'any',
+    minYear: 0,
     scope: 'all',
     reltype: 'any',
     length: 'any',
@@ -76,6 +82,8 @@
     sort: 'mtl_date',
     includeTags: [],
     excludeTags: [],
+    adminMode: false,
+    adminDrafts: {},
   };
 
   const el = {
@@ -84,6 +92,8 @@
     q: document.getElementById('f-query'),
     clearQ: document.getElementById('btn-clear-q'),
     lang: document.getElementById('f-lang'),
+    model: document.getElementById('f-model'),
+    minYear: document.getElementById('f-minyear'),
     sort: document.getElementById('f-sort'),
     scope: document.getElementById('f-scope'),
     reltype: document.getElementById('f-reltype'),
@@ -103,7 +113,69 @@
     pagBottom: document.getElementById('pagination-bottom'),
     errorBanner: document.getElementById('error-banner'),
     container: document.getElementById('results-container'),
+    adminToggle: document.getElementById('btn-admin-toggle'),
+    adminBar: document.getElementById('admin-bar'),
+    adminDraftCount: document.getElementById('admin-draft-count'),
+    adminCopy: document.getElementById('btn-admin-copy'),
+    adminClear: document.getElementById('btn-admin-clear'),
+    adminExit: document.getElementById('btn-admin-exit'),
   };
+
+  function modelFamily(modelName) {
+    const m = String(modelName || '').toLowerCase();
+    if (/claude|opus|sonnet|haiku/.test(m)) return 'Claude';
+    if (/\bgpt\b|chatgpt|\bsol\b|\bastra\b|\bo[134](?:\b|-)/.test(m)) return 'GPT / OpenAI';
+    if (/gemini/.test(m)) return 'Gemini';
+    if (/deepseek/.test(m)) return 'DeepSeek';
+    if (/grok/.test(m)) return 'Grok';
+    if (/\bglm\b/.test(m)) return 'GLM';
+    if (/qwen/.test(m)) return 'Qwen';
+    if (/gemma/.test(m)) return 'Gemma';
+    if (/llama/.test(m)) return 'Llama';
+    if (/mistral|mixtral/.test(m)) return 'Mistral';
+    if (/kimi|moonshot/.test(m)) return 'Kimi';
+    if (/minimax/.test(m)) return 'MiniMax';
+    if (/sakura/.test(m)) return 'SakuraLLM';
+    if (/deepl/.test(m)) return 'DeepL';
+    if (/sugoi/.test(m)) return 'Sugoi';
+    if (/google translate|google mtl|\bgtl\b/.test(m)) return 'Google Translate';
+    if (/papago|yandex|bing|baidu|systran|nllb|mtl engine|translation engine/.test(m)) return 'Other MT';
+    return 'Other';
+  }
+
+  function loadAdminDrafts() {
+    try {
+      const raw = localStorage.getItem(ADMIN_DRAFT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') state.adminDrafts = parsed;
+      }
+    } catch {
+      state.adminDrafts = {};
+    }
+  }
+
+  function saveAdminDrafts() {
+    try {
+      localStorage.setItem(ADMIN_DRAFT_KEY, JSON.stringify(state.adminDrafts));
+    } catch {
+      // ignore storage quota errors
+    }
+    updateAdminBar();
+  }
+
+  function getReleaseModels(rel) {
+    const rid = rel[0];
+    if (state.adminDrafts && Array.isArray(state.adminDrafts[rid])) {
+      return state.adminDrafts[rid];
+    }
+    return Array.isArray(rel[6]) ? rel[6] : [];
+  }
+
+  function releaseYear(rdate) {
+    if (!rdate || rdate <= 0 || rdate >= 99990000) return 0;
+    return Math.floor(rdate / 10000);
+  }
 
   function esc(str) {
     return String(str ?? '')
@@ -140,6 +212,8 @@
     const p = new URLSearchParams(location.search);
     if (p.has('q')) state.q = p.get('q') || '';
     if (p.has('lang')) state.lang = p.get('lang') || 'en';
+    if (p.has('model')) state.model = p.get('model') || 'any';
+    if (p.has('year')) state.minYear = Number(p.get('year')) || 0;
     if (p.has('scope')) state.scope = p.get('scope') || 'all';
     if (p.has('rel')) state.reltype = p.get('rel') || 'any';
     if (p.has('len')) state.length = p.get('len') || 'any';
@@ -151,12 +225,15 @@
     if (p.has('tags')) state.includeTags = p.get('tags').split(',').filter(Boolean);
     if (p.has('xtags')) state.excludeTags = p.get('xtags').split(',').filter(Boolean);
     if (p.has('p')) state.page = Math.max(1, Number(p.get('p')) || 1);
+    if (p.get('admin') === '1') state.adminMode = true;
   }
 
   function writeUrlState() {
     const p = new URLSearchParams();
     if (state.q) p.set('q', state.q);
     if (state.lang !== 'en') p.set('lang', state.lang);
+    if (state.model !== 'any') p.set('model', state.model);
+    if (state.minYear > 0) p.set('year', String(state.minYear));
     if (state.scope !== 'all') p.set('scope', state.scope);
     if (state.reltype !== 'any') p.set('rel', state.reltype);
     if (state.length !== 'any') p.set('len', state.length);
@@ -168,6 +245,7 @@
     if (state.includeTags.length) p.set('tags', state.includeTags.join(','));
     if (state.excludeTags.length) p.set('xtags', state.excludeTags.join(','));
     if (state.page > 1) p.set('p', String(state.page));
+    if (state.adminMode) p.set('admin', '1');
 
     const qs = p.toString();
     const nextUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
@@ -178,6 +256,8 @@
     el.q.value = state.q;
     el.clearQ.classList.toggle('hidden', !state.q);
     el.lang.value = state.lang;
+    el.model.value = state.model;
+    el.minYear.value = String(state.minYear);
     el.sort.value = state.sort;
     el.scope.value = state.scope;
     el.reltype.value = state.reltype;
@@ -188,11 +268,22 @@
     el.viewGrid.classList.toggle('active', state.view === 'grid');
     el.viewTable.classList.toggle('active', state.view === 'table');
     renderActiveTags();
+    updateAdminBar();
   }
 
   function getMtlEntry(vn, lang) {
+    const normalizeRel = (rel, rlang) => ({
+      rid: rel[0],
+      title: rel[1],
+      patch: Boolean(rel[2]),
+      official: Boolean(rel[3]),
+      complete: Boolean(rel[4]),
+      date: rel[5] || 0,
+      models: getReleaseModels(rel),
+      lang: rlang,
+    });
+
     if (lang === 'all') {
-      // Merge across all languages on this VN
       let merged = null;
       for (const [l, e] of Object.entries(vn.mtl || {})) {
         if (!merged) {
@@ -206,27 +297,43 @@
           if (e.d > merged.d) merged.d = e.d;
         }
         for (const rel of e.r || []) {
-          merged.r.push([...rel, l]);
+          merged.r.push(normalizeRel(rel, l));
         }
       }
-      if (merged) merged.r.sort((a, b) => b[5] - a[5]);
+      if (merged) merged.r.sort((a, b) => b.date - a.date);
       return merged;
     }
     const e = vn.mtl && vn.mtl[lang];
     if (!e) return null;
     return {
       ...e,
-      r: (e.r || []).map((rel) => [...rel, lang]),
+      r: (e.r || []).map((rel) => normalizeRel(rel, lang)),
     };
   }
 
-  function matchesRelType(mtl, reltype) {
+  function releaseMatchesModel(rel, modelFilter) {
+    if (modelFilter === 'any') return true;
+    const mods = rel.models || [];
+    if (modelFilter === 'known') return mods.length > 0;
+    if (modelFilter === 'unknown') return mods.length === 0;
+    if (modelFilter.startsWith('fam:')) {
+      const fam = modelFilter.slice(4);
+      return mods.some((m) => modelFamily(m) === fam);
+    }
+    if (modelFilter.startsWith('mod:')) {
+      const target = modelFilter.slice(4);
+      return mods.includes(target);
+    }
+    return true;
+  }
+
+  function releaseMatchesType(rel, reltype) {
     if (reltype === 'any') return true;
-    if (reltype === 'complete') return Boolean(mtl.c);
-    if (reltype === 'patch') return Boolean(mtl.p);
-    if (reltype === 'full') return Boolean(mtl.f);
-    if (reltype === 'unofficial') return Boolean(mtl.u);
-    if (reltype === 'official') return Boolean(mtl.o);
+    if (reltype === 'complete') return rel.complete;
+    if (reltype === 'patch') return rel.patch;
+    if (reltype === 'full') return !rel.patch;
+    if (reltype === 'unofficial') return !rel.official;
+    if (reltype === 'official') return rel.official;
     return true;
   }
 
@@ -242,7 +349,15 @@
     for (const vn of state.vns) {
       const mtl = getMtlEntry(vn, state.lang);
       if (!mtl) continue;
-      if (!matchesRelType(mtl, state.reltype)) continue;
+
+      // Filter releases by reltype, year cutoff, and model filter together
+      const matchingRels = mtl.r.filter((rel) => {
+        if (!releaseMatchesType(rel, state.reltype)) return false;
+        if (state.minYear > 0 && releaseYear(rel.date) < state.minYear) return false;
+        if (!releaseMatchesModel(rel, state.model)) return false;
+        return true;
+      });
+      if (matchingRels.length === 0) continue;
 
       if (state.scope === 'mtl-only' && state.lang !== 'all') {
         if (vn.hl && vn.hl.includes(state.lang)) continue;
@@ -287,7 +402,8 @@
         if (!ok) continue;
       }
 
-      out.push({ vn, mtl });
+      const maxRelDate = matchingRels.reduce((mx, r) => (r.date > mx ? r.date : mx), 0);
+      out.push({ vn, mtl: { ...mtl, d: maxRelDate, r: matchingRels } });
     }
 
     // Sort
@@ -314,6 +430,8 @@
 
     const hasActiveFilter =
       Boolean(state.q) ||
+      state.model !== 'any' ||
+      state.minYear > 0 ||
       state.scope !== 'all' ||
       state.reltype !== 'any' ||
       state.length !== 'any' ||
@@ -435,24 +553,39 @@
 
         const releasesHtml = (mtl.r || [])
           .slice(0, 3)
-          .map(([rid, rtitle, isPatch, isOfficial, isComplete, rdate, rlang]) => {
+          .map((rel) => {
             const flags = [
-              state.lang === 'all' ? rlang.toUpperCase() : '',
-              isPatch ? 'Patch' : 'Full',
-              isOfficial ? 'Official' : '',
-              isComplete ? '' : 'Partial',
+              state.lang === 'all' ? rel.lang.toUpperCase() : '',
+              rel.patch ? 'Patch' : 'Full',
+              rel.official ? 'Official' : '',
+              rel.complete ? '' : 'Partial',
             ]
               .filter(Boolean)
               .join(' · ');
+
+            const modelBadges = (rel.models || [])
+              .map(
+                (m) =>
+                  `<button type="button" class="model-badge" data-model="${esc(m)}" title="Filter by model: ${esc(m)}">${esc(m)}</button>`
+              )
+              .join('');
+
+            const adminBtn = state.adminMode
+              ? `<button type="button" class="admin-tag-btn" data-rid="${esc(rel.rid)}" data-cur="${esc((rel.models || []).join(', '))}">${rel.models.length ? '✎ Edit' : '+ Model'}</button>`
+              : '';
+
             return `
               <div class="rel-item">
-                <a class="rel-link" href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener" title="${esc(rtitle)}">
-                  ${esc(rid)}: ${esc(rtitle)}
-                </a>
-                <span class="rel-meta">
-                  <span>${esc(flags)}</span>
-                  <span>${formatIntDate(rdate)}</span>
-                </span>
+                <div class="rel-top">
+                  <a class="rel-link" href="https://vndb.org/${esc(rel.rid)}" target="_blank" rel="noopener" title="${esc(rel.title)}">
+                    ${esc(rel.rid)}: ${esc(rel.title)}
+                  </a>
+                  <span class="rel-meta">
+                    <span>${esc(flags)}</span>
+                    <span>${formatIntDate(rel.date)}</span>
+                  </span>
+                </div>
+                ${modelBadges || adminBtn ? `<div class="rel-models">${modelBadges}${adminBtn}</div>` : ''}
               </div>
             `;
           })
@@ -515,6 +648,50 @@
         }
       });
     });
+
+    wireModelAndAdminButtons();
+  }
+
+  function wireModelAndAdminButtons() {
+    el.container.querySelectorAll('.model-badge').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const m = btn.dataset.model;
+        if (!m) return;
+        const val = `mod:${m}`;
+        if (![...el.model.options].some((o) => o.value === val)) {
+          const opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = m;
+          el.model.appendChild(opt);
+        }
+        state.model = val;
+        el.model.value = val;
+        applyFilters(true);
+      });
+    });
+
+    el.container.querySelectorAll('.admin-tag-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const rid = btn.dataset.rid;
+        const cur = btn.dataset.cur || '';
+        const input = window.prompt(
+          `Enter AI/MT model(s) for ${rid} (comma-separated, e.g. "Claude Opus 5.5, Grok 4.7"). Leave empty to remove override:`,
+          cur
+        );
+        if (input === null) return;
+        const list = input
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        if (list.length === 0) {
+          delete state.adminDrafts[rid];
+        } else {
+          state.adminDrafts[rid] = list;
+        }
+        saveAdminDrafts();
+        applyFilters(false);
+      });
+    });
   }
 
   function renderTableView(slice) {
@@ -525,10 +702,23 @@
         const relLinks = (mtl.r || [])
           .slice(0, 3)
           .map(
-            ([rid, rtitle, isPatch, isOfficial]) =>
-              `<a href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener" title="${esc(rtitle)}">${esc(rid)}${isPatch ? ' (P)' : ''}${isOfficial ? ' (Off)' : ''}</a>`
+            (rel) =>
+              `<a href="https://vndb.org/${esc(rel.rid)}" target="_blank" rel="noopener" title="${esc(rel.title)}">${esc(rel.rid)}${rel.patch ? ' (P)' : ''}${rel.official ? ' (Off)' : ''}</a>`
           )
           .join(', ');
+
+        const uniqueModels = Array.from(
+          new Set((mtl.r || []).flatMap((rel) => rel.models || []))
+        );
+        const modelsHtml = uniqueModels
+          .slice(0, 4)
+          .map((m) => `<button type="button" class="model-badge" data-model="${esc(m)}">${esc(m)}</button>`)
+          .join(' ');
+        const firstRid = mtl.r && mtl.r[0] ? mtl.r[0].rid : '';
+        const adminBtn =
+          state.adminMode && firstRid
+            ? ` <button type="button" class="admin-tag-btn" data-rid="${esc(firstRid)}" data-cur="${esc(uniqueModels.join(', '))}">+</button>`
+            : '';
 
         return `
           <tr>
@@ -540,6 +730,7 @@
             <td>${vn.len && LENGTH_LABELS[vn.len] ? LENGTH_LABELS[vn.len].split(' ')[0] : '—'}</td>
             <td>${formatIntDate(vn.rel)}</td>
             <td>${formatIntDate(mtl.d)}</td>
+            <td>${modelsHtml || '<span style="color:var(--muted)">—</span>'}${adminBtn}</td>
             <td>
               ${
                 state.lang === 'all'
@@ -564,6 +755,7 @@
             <th>Length</th>
             <th>VN Released</th>
             <th>Latest MTL</th>
+            <th>AI / MT Model</th>
             <th>Status</th>
             <th>MTL Releases</th>
           </tr>
@@ -571,6 +763,8 @@
         <tbody>${rows}</tbody>
       </table>
     `;
+
+    wireModelAndAdminButtons();
   }
 
   function renderActiveTags() {
@@ -670,6 +864,33 @@
       state.lang = byLang.en ? 'en' : sortedLangs[0] ? sortedLangs[0][0] : 'all';
     }
 
+    // Model dropdown: known/unknown + families + top specific models
+    const famStats = (catalog.stats && catalog.stats.modelFamilies) || {};
+    const modStats = (catalog.stats && catalog.stats.models) || {};
+    const sortedFams = Object.entries(famStats).sort((a, b) => b[1] - a[1]);
+    const sortedMods = Object.entries(modStats).sort((a, b) => b[1] - a[1]);
+
+    const modelHtml = [
+      '<option value="any">Any model</option>',
+      '<option value="known">Known model (any)</option>',
+      '<option value="unknown">Unknown / untagged model</option>',
+    ];
+    if (sortedFams.length) {
+      modelHtml.push(
+        `<optgroup label="Model Families">${sortedFams
+          .map(([f, c]) => `<option value="fam:${esc(f)}">${esc(f)} (${c.toLocaleString()})</option>`)
+          .join('')}</optgroup>`
+      );
+    }
+    if (sortedMods.length) {
+      modelHtml.push(
+        `<optgroup label="Specific Models">${sortedMods
+          .map(([m, c]) => `<option value="mod:${esc(m)}">${esc(m)} (${c.toLocaleString()})</option>`)
+          .join('')}</optgroup>`
+      );
+    }
+    el.model.innerHTML = modelHtml.join('');
+
     const platCounts = {};
     for (const vn of catalog.vns) {
       for (const pl of vn.pl || []) {
@@ -683,6 +904,15 @@
         ([pl, cnt]) => `<option value="${esc(pl)}">${esc(PLAT_LABELS[pl] || pl.toUpperCase())} (${cnt.toLocaleString()})</option>`
       ),
     ].join('');
+  }
+
+  function updateAdminBar() {
+    el.adminBar.classList.toggle('hidden', !state.adminMode);
+    const count = Object.keys(state.adminDrafts || {}).length;
+    el.adminDraftCount.textContent =
+      count === 0
+        ? 'Click "+ Model" on any release to tag its AI model.'
+        : `${count} release override${count > 1 ? 's' : ''} staged — copy JSON & commit to overrides/models.json on GitHub.`;
   }
 
   function wireEvents() {
@@ -710,6 +940,8 @@
     };
 
     bindSelect(el.lang, 'lang');
+    bindSelect(el.model, 'model');
+    bindSelect(el.minYear, 'minYear', true);
     bindSelect(el.sort, 'sort');
     bindSelect(el.scope, 'scope');
     bindSelect(el.reltype, 'reltype');
@@ -741,6 +973,8 @@
 
     el.resetBtn.addEventListener('click', () => {
       state.q = '';
+      state.model = 'any';
+      state.minYear = 0;
       state.scope = 'all';
       state.reltype = 'any';
       state.length = 'any';
@@ -753,10 +987,73 @@
       applyFilters(true);
     });
 
+    el.adminToggle.addEventListener('click', () => {
+      state.adminMode = !state.adminMode;
+      updateAdminBar();
+      writeUrlState();
+      renderResults();
+    });
+
+    el.adminExit.addEventListener('click', () => {
+      state.adminMode = false;
+      updateAdminBar();
+      writeUrlState();
+      renderResults();
+    });
+
+    el.adminClear.addEventListener('click', () => {
+      if (!Object.keys(state.adminDrafts).length) return;
+      if (!window.confirm('Clear all staged local model overrides?')) return;
+      state.adminDrafts = {};
+      saveAdminDrafts();
+      applyFilters(false);
+    });
+
+    el.adminCopy.addEventListener('click', async () => {
+      let base = {
+        _comment:
+          "Manual AI/MTL model overrides. Add release IDs under 'releases' or VN IDs under 'vns'. Committing changes to main automatically rebuilds and deploys the website.",
+        releases: {},
+        vns: {},
+      };
+      try {
+        const r = await fetch(RAW_OVERRIDES_URL, { cache: 'no-store' });
+        if (r.ok) {
+          const parsed = await r.json();
+          if (parsed && typeof parsed === 'object') {
+            base = {
+              _comment: parsed._comment || base._comment,
+              releases: { ...(parsed.releases || {}) },
+              vns: { ...(parsed.vns || {}) },
+            };
+          }
+        }
+      } catch {
+        // fall back to fresh base object
+      }
+
+      for (const [rid, models] of Object.entries(state.adminDrafts)) {
+        base.releases[rid] = models;
+      }
+
+      const jsonText = JSON.stringify(base, null, 2) + '\n';
+      try {
+        await navigator.clipboard.writeText(jsonText);
+        const orig = el.adminCopy.textContent;
+        el.adminCopy.textContent = 'Copied! Paste into GitHub ↗';
+        setTimeout(() => {
+          el.adminCopy.textContent = orig;
+        }, 2500);
+      } catch {
+        window.prompt('Copy this JSON into overrides/models.json:', jsonText);
+      }
+    });
+
     setupTagAutocomplete();
   }
 
   async function init() {
+    loadAdminDrafts();
     readUrlState();
     wireEvents();
 
@@ -771,17 +1068,18 @@
         .map(([id, [name, cat]]) => ({ id, name, cat, lower: name.toLowerCase() }))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-      // Pre-build lowercase search string per VN for instant filtering
+      // Pre-build lowercase search string per VN (including detected models)
       state.vns = (catalog.vns || []).map((vn) => {
-        const relTitles = [];
+        const extra = [];
         for (const e of Object.values(vn.mtl || {})) {
           for (const r of e.r || []) {
-            if (r[1]) relTitles.push(r[1]);
+            if (r[1]) extra.push(r[1]);
+            if (Array.isArray(r[6])) extra.push(...r[6]);
           }
         }
         return {
           ...vn,
-          _search: [vn.id, vn.t, vn.ot, vn.al, ...relTitles].filter(Boolean).join(' ').toLowerCase(),
+          _search: [vn.id, vn.t, vn.ot, vn.al, ...extra].filter(Boolean).join(' ').toLowerCase(),
         };
       });
 
