@@ -58,6 +58,7 @@
 
   const ADMIN_DRAFT_KEY = 'vndb_mtl_admin_drafts_v1';
   const BLUR_PREF_KEY = 'vndb_mtl_blur_nsfw_v1';
+  const THEME_PREF_KEY = 'vndb_mtl_theme_v1';
   const BLUR_PREF_TTL_MS = 24 * 60 * 60 * 1000;
   const RAW_OVERRIDES_URL =
     'https://raw.githubusercontent.com/desidia-cyber/vndb-mtl-directory/main/overrides/models.json';
@@ -113,6 +114,7 @@
   const el = {
     dbStatus: document.getElementById('db-status'),
     blurNsfw: document.getElementById('opt-blur-nsfw'),
+    themeToggle: document.getElementById('btn-theme-toggle'),
     q: document.getElementById('f-query'),
     clearQ: document.getElementById('btn-clear-q'),
     lang: document.getElementById('f-lang'),
@@ -1666,6 +1668,18 @@
       saveBlurPref();
       renderResults();
     });
+
+    if (el.themeToggle) {
+      el.themeToggle.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem(THEME_PREF_KEY, next);
+        } catch {
+          // ignore storage errors
+        }
+      });
+    }
 
     el.resetBtn.addEventListener('click', () => {
       state.q = '';
