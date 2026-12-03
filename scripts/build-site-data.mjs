@@ -259,6 +259,19 @@ function unescapePg(val) {
   });
 }
 
+function cleanTagDescription(raw) {
+  if (!raw) return '';
+  const cleaned = raw
+    .replace(/\[spoiler\][\s\S]*?\[\/spoiler\]/gi, '(spoiler)')
+    .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, '$1')
+    .replace(/\[\/?(?:url|b|i|u|s|raw|code|quote)[^\]]*\]/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (cleaned.length <= 180) return cleaned;
+  return cleaned.slice(0, 177).replace(/\s+\S*$/, '') + '…';
+}
+
 function toIntDate(val) {
   if (!val || val === '\\N') return 0;
   const digits = val.replace(/-/g, '');
@@ -319,6 +332,7 @@ function downloadAndExtractTables(workDir) {
     'vn_titles',
     'images',
     'tags',
+    'tags_parents',
     'tags_vn',
   ];
 
@@ -609,8 +623,8 @@ async function main() {
       }
     }
 
-    // 8. Optional: db/tags + db/tags_vn -> top non-spoiler tags per MTL VN
-    /** @type {Map<string, [string, string]>} tagId -> [name, cat] */
+    // 8. Optional: db/tags + db/tags_parents + db/tags_vn -> full tag taxonomy & direct VN tags
+    /** @type {Map<string, { id: string, name: string, cat: string, aliases: string, desc: string, applicable: boolean, defaultspoil: number, parents: string[] }>} */
     const allTags = new Map();
     if (hasTable(workDir, 'tags')) {
       const tCol = readHeaderMap(workDir, 'tags');
@@ -620,11 +634,45 @@ async function main() {
         if (tCol.searchable !== undefined && cols[tCol.searchable] === 'f') return;
         const name = unescapePg(cols[tCol.name]);
         const cat = tCol.cat !== undefined ? cols[tCol.cat] : 'cont';
-        allTags.set(id, [name, cat]);
+        const rawAlias = tCol.alias !== undefined ? unescapePg(cols[tCol.alias]) : '';
+        const aliases = rawAlias
+          .split(/\r?\n/)
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .join(', ')
+          .slice(0, 160);
+        const desc = tCol.description !== undefined ? cleanTagDescription(unescapePg(cols[tCol.description])) : '';
+        const applicable = tCol.applicable !== undefined ? cols[tCol.applicable] !== 'f' : true;
+        const defaultspoil = toNum(tCol.defaultspoil !== undefined ? cols[tCol.defaultspoil] : '0', 0);
+        allTags.set(id, { id, name, cat, aliases, desc, applicable, defaultspoil, parents: [] });
       });
     }
 
-    /** @type {Map<string, Map<string, { sum: number, cnt: number }>>} vid -> tagId -> score */
+    if (hasTable(workDir, 'tags_parents') && allTags.size > 0) {
+      const tpCol = readHeaderMap(workDir, 'tags_parents');
+      /** @type {Map<string, Array<{ parent: string, main: boolean }>>} */
+      const parentEdges = new Map();
+      await readTsv(path.join(workDir, 'db', 'tags_parents'), (cols) => {
+        const id = cols[tpCol.id];
+        const parent = cols[tpCol.parent];
+        if (!id || !parent || !allTags.has(id) || !allTags.has(parent)) return;
+        const isMain = tpCol.main !== undefined && cols[tpCol.main] === 't';
+        let list = parentEdges.get(id);
+        if (!list) {
+          list = [];
+          parentEdges.set(id, list);
+        }
+        list.push({ parent, main: isMain });
+      });
+      for (const [id, list] of parentEdges.entries()) {
+        // Put primary (main=t) parent first
+        list.sort((a, b) => Number(b.main) - Number(a.main));
+        const tagObj = allTags.get(id);
+        if (tagObj) tagObj.parents = list.map((x) => x.parent);
+      }
+    }
+
+    /** @type {Map<string, Map<string, { sum: number, cnt: number, spoilSum: number, spoilCnt: number }>>} vid -> tagId -> score */
     const vnTagScores = new Map();
     if (hasTable(workDir, 'tags_vn') && allTags.size > 0) {
       const tvCol = readHeaderMap(workDir, 'tags_vn');
@@ -633,11 +681,12 @@ async function main() {
         if (!mtlVnIds.has(vid)) return;
         if (tvCol.ignore !== undefined && cols[tvCol.ignore] === 't') return;
         if (tvCol.lie !== undefined && cols[tvCol.lie] === 't') return;
-        const spoil = toNum(tvCol.spoiler !== undefined ? cols[tvCol.spoiler] : '0', 0);
-        if (spoil > 0) return; // skip spoiler tags
         const tag = cols[tvCol.tag];
-        if (!allTags.has(tag)) return;
+        const tagMeta = allTags.get(tag);
+        if (!tagMeta) return;
         const vote = toNum(cols[tvCol.vote], 0);
+        const rawSpoil = tvCol.spoiler !== undefined ? cols[tvCol.spoiler] : '\\N';
+        const spoil = rawSpoil === '\\N' || rawSpoil === '' ? tagMeta.defaultspoil : toNum(rawSpoil, 0);
 
         let tmap = vnTagScores.get(vid);
         if (!tmap) {
@@ -646,11 +695,13 @@ async function main() {
         }
         let rec = tmap.get(tag);
         if (!rec) {
-          rec = { sum: 0, cnt: 0 };
+          rec = { sum: 0, cnt: 0, spoilSum: 0, spoilCnt: 0 };
           tmap.set(tag, rec);
         }
         rec.sum += vote;
         rec.cnt += 1;
+        rec.spoilSum += spoil;
+        rec.spoilCnt += 1;
       });
     }
 
@@ -751,23 +802,30 @@ async function main() {
         };
       }
 
-      // Top 12 tags by weighted score (avg * log2(cnt + 1))
-      const topTags = [];
+      // Direct tags by weighted score (avg * log2(cnt + 1.5)), grouped by spoiler level
+      const tags0 = [];
+      const tags1 = [];
+      const tags2 = [];
       const tmap = vnTagScores.get(vid);
       if (tmap) {
-        const ranked = [];
+        const ranked0 = [];
+        const ranked1 = [];
+        const ranked2 = [];
         for (const [tid, rec] of tmap.entries()) {
           const avg = rec.sum / rec.cnt;
-          if (avg < 1.0) continue;
-          ranked.push({ tid, score: avg * Math.log2(rec.cnt + 1.5) });
+          if (avg < 0.5) continue;
+          const score = avg * Math.log2(rec.cnt + 1.5);
+          const spoilLevel = Math.min(2, Math.max(0, Math.round(rec.spoilSum / rec.spoilCnt)));
+          if (spoilLevel === 0) ranked0.push({ tid, score });
+          else if (spoilLevel === 1) ranked1.push({ tid, score });
+          else ranked2.push({ tid, score });
         }
-        ranked.sort((a, b) => b.score - a.score);
-        for (const item of ranked.slice(0, 12)) {
-          topTags.push(item.tid);
-          if (!usedTags[item.tid]) {
-            usedTags[item.tid] = allTags.get(item.tid);
-          }
-        }
+        ranked0.sort((a, b) => b.score - a.score);
+        ranked1.sort((a, b) => b.score - a.score);
+        ranked2.sort((a, b) => b.score - a.score);
+        for (const item of ranked0.slice(0, 80)) tags0.push(item.tid);
+        for (const item of ranked1.slice(0, 30)) tags1.push(item.tid);
+        for (const item of ranked2.slice(0, 30)) tags2.push(item.tid);
       }
 
       const humanLangs = Array.from(vnHumanLangs.get(vid) || []).sort();
@@ -784,9 +842,11 @@ async function main() {
         rel: relDate,
         hl: humanLangs,
         pl: platforms,
-        tg: topTags,
+        tg: tags0,
         mtl: mtlByLang,
       };
+      if (tags1.length) vnRecord.tg1 = tags1;
+      if (tags2.length) vnRecord.tg2 = tags2;
       if (core.ot) vnRecord.ot = core.ot;
       if (core.al) vnRecord.al = core.al;
       if (core.img) vnRecord.img = core.img;
@@ -796,12 +856,31 @@ async function main() {
       vnsOut.push(vnRecord);
     }
 
+    // Build full searchable tag taxonomy for tags.json
+    // Tuple: [name, cat, parents[], aliases, desc, applicable(0 if meta-only)]
+    for (const [tid, t] of allTags.entries()) {
+      const tuple = [t.name, t.cat, t.parents, t.aliases, t.desc];
+      if (!t.applicable) tuple.push(0);
+      else {
+        while (tuple.length > 3 && tuple[tuple.length - 1] === '') tuple.pop();
+      }
+      usedTags[tid] = tuple;
+    }
+
     // Default sort by latest MTL date desc, then Bayesian rating desc
     vnsOut.sort((a, b) => (b.r - a.r) || (b.vc - a.vc));
 
     const updatedAt = new Date().toISOString();
     const outDir = path.resolve(args.outDir);
     fs.mkdirSync(outDir, { recursive: true });
+
+    const tagsPath = path.join(outDir, 'tags.json');
+    const tagsPayload = {
+      updatedAt,
+      source: 'vndb-db-latest.tar.zst',
+      tags: usedTags,
+    };
+    fs.writeFileSync(tagsPath, JSON.stringify(tagsPayload));
 
     const catalogPath = path.join(outDir, 'catalog.json');
     const catalogPayload = {
@@ -815,7 +894,6 @@ async function main() {
         models: modelCounts,
         modelFamilies: familyCounts,
       },
-      tags: usedTags,
       vns: vnsOut,
     };
     fs.writeFileSync(catalogPath, JSON.stringify(catalogPayload));
@@ -829,6 +907,7 @@ async function main() {
     fs.writeFileSync(indexPath, JSON.stringify(indexPayload));
 
     console.log(`Wrote ${catalogPath} (${(fs.statSync(catalogPath).size / 1024).toFixed(1)} KB)`);
+    console.log(`Wrote ${tagsPath} (${(fs.statSync(tagsPath).size / 1024).toFixed(1)} KB, ${allTags.size.toLocaleString()} tags)`);
     console.log(`Wrote ${indexPath} (${(fs.statSync(indexPath).size / 1024).toFixed(1)} KB)`);
     console.log(
       'Languages:',

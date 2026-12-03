@@ -141,17 +141,45 @@
       </div>
 
       <div class="tags-row">
-        <div class="tag-picker">
-          <input
-            type="text"
-            id="f-tag-input"
-            placeholder="Filter by tag (e.g. Romance, Mystery, Sci-Fi)... Prefix '-' to exclude"
-            autocomplete="off"
-          />
-          <div id="tag-suggestions" class="tag-suggestions hidden"></div>
+        <div class="tag-controls-top">
+          <div class="tag-picker">
+            <input
+              type="text"
+              id="f-tag-input"
+              placeholder="Quick tag search by name or alias (e.g. Romance, NTR, Sci-Fi)... Prefix '-' to exclude"
+              autocomplete="off"
+            />
+            <div id="tag-suggestions" class="tag-suggestions hidden"></div>
+          </div>
+          <button type="button" id="btn-browse-tags" class="btn-browse-tags" title="Browse the full VNDB tag tree by category without memorizing tag names">
+            <span class="browse-icon">&#9776;</span> Browse Tags <span id="browse-tags-count" class="browse-badge hidden">0</span>
+          </button>
+          <div class="tag-quick-cats" aria-label="Quick category browse">
+            <button type="button" class="btn-tag-cat" data-open-cat="popular">Popular</button>
+            <button type="button" class="btn-tag-cat" data-open-cat="cont">Content</button>
+            <button type="button" class="btn-tag-cat" data-open-cat="ero">Sexual</button>
+            <button type="button" class="btn-tag-cat" data-open-cat="tech">Technical</button>
+          </div>
+          <div class="tag-options">
+            <select id="f-tag-mode" aria-label="Tag match mode" title="Match all included tags (AND) or any included tag (OR)">
+              <option value="and">Tags: ALL (AND)</option>
+              <option value="or">Tags: ANY (OR)</option>
+            </select>
+            <select id="f-tag-spoil" aria-label="Spoiler level" title="Maximum spoiler level for tag filtering">
+              <option value="0">No spoilers</option>
+              <option value="1">Minor spoilers</option>
+              <option value="2">Major spoilers</option>
+            </select>
+            <label class="tag-inherit-toggle" title="Include child tags in VNDB's tag hierarchy (e.g. Science Fiction includes Time Loop &amp; Cyberpunk)">
+              <input type="checkbox" id="f-tag-inherit" checked />
+              <span>Child tags</span>
+            </label>
+          </div>
         </div>
-        <div id="active-tags" class="active-tags"></div>
-        <button type="button" id="btn-reset" class="btn-secondary hidden">Reset all filters</button>
+        <div class="tags-active-bar">
+          <div id="active-tags" class="active-tags"></div>
+          <button type="button" id="btn-reset" class="btn-secondary hidden">Reset all filters</button>
+        </div>
       </div>
     </section>
 
@@ -204,6 +232,57 @@
         >Open on GitHub ↗</a>
         <button type="button" id="btn-admin-clear" class="btn-secondary">Clear drafts</button>
         <button type="button" id="btn-admin-exit" class="btn-secondary">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="tag-browser-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="tb-modal-title">
+    <div class="tag-modal">
+      <div class="tag-modal-header">
+        <div>
+          <h2 id="tb-modal-title">Browse VNDB Tags</h2>
+          <p id="tb-subtitle" class="tag-modal-sub">Explore the full VNDB tag hierarchy — click a tag to browse subtags, or use + / − to include or exclude.</p>
+        </div>
+        <button type="button" id="tb-close" class="modal-close-btn" aria-label="Close tag browser">&times;</button>
+      </div>
+
+      <div class="tag-modal-tabs" role="tablist">
+        <button type="button" class="tb-tab active" data-cat="popular" role="tab">Popular</button>
+        <button type="button" class="tb-tab" data-cat="cont" role="tab">Content</button>
+        <button type="button" class="tb-tab" data-cat="ero" role="tab">Sexual</button>
+        <button type="button" class="tb-tab" data-cat="tech" role="tab">Technical</button>
+        <button type="button" class="tb-tab" data-cat="all" role="tab">All Tags</button>
+      </div>
+
+      <div class="tag-modal-toolbar">
+        <div class="tb-search-wrap">
+          <input
+            type="search"
+            id="tb-search"
+            placeholder="Search tags by name, alias (e.g. NTR, MC), or description..."
+            autocomplete="off"
+          />
+        </div>
+        <select id="tb-sort" aria-label="Sort tags">
+          <option value="count">Sort: Most VNs</option>
+          <option value="alpha">Sort: A–Z</option>
+        </select>
+        <label class="tb-hide-empty">
+          <input type="checkbox" id="tb-hide-empty" checked />
+          <span>Hide empty (0 VNs)</span>
+        </label>
+      </div>
+
+      <div id="tb-breadcrumbs" class="tb-breadcrumbs hidden"></div>
+
+      <div id="tb-list" class="tb-list"></div>
+
+      <div class="tag-modal-footer">
+        <div id="tb-selected" class="tb-selected"></div>
+        <div class="tb-footer-actions">
+          <button type="button" id="tb-clear" class="btn-secondary">Clear tags</button>
+          <button type="button" id="tb-done" class="btn-primary">Show matching VNs</button>
+        </div>
       </div>
     </div>
   </div>

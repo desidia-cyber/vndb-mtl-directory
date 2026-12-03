@@ -62,11 +62,24 @@
   const RAW_OVERRIDES_URL =
     'https://raw.githubusercontent.com/desidia-cyber/vndb-mtl-directory/main/overrides/models.json';
 
+  const CAT_LABELS = {
+    cont: 'Content',
+    ero: 'Sexual',
+    tech: 'Technical',
+  };
+
   const state = {
     catalog: null,
     vns: [],
     tags: {},
     tagList: [],
+    tagMeta: new Map(),
+    tagChildren: new Map(),
+    tagAncestors: new Map(),
+    tagDescendants: new Map(),
+    tagRootsByCat: { cont: [], ero: [], tech: [] },
+    tagCountCacheKey: '',
+    tagCounts: new Map(),
     filtered: [],
     page: 1,
     view: 'grid',
@@ -84,6 +97,15 @@
     sort: 'mtl_date',
     includeTags: [],
     excludeTags: [],
+    tagMode: 'and',
+    tagSpoil: 0,
+    tagInherit: true,
+    tbOpen: false,
+    tbCat: 'popular',
+    tbTrail: [],
+    tbQuery: '',
+    tbSort: 'count',
+    tbHideEmpty: true,
     adminMode: false,
     adminDrafts: {},
   };
@@ -105,8 +127,24 @@
     minVotes: document.getElementById('f-minvotes'),
     tagInput: document.getElementById('f-tag-input'),
     tagSuggestions: document.getElementById('tag-suggestions'),
+    tagMode: document.getElementById('f-tag-mode'),
+    tagSpoil: document.getElementById('f-tag-spoil'),
+    tagInherit: document.getElementById('f-tag-inherit'),
+    browseTagsBtn: document.getElementById('btn-browse-tags'),
+    browseTagsCount: document.getElementById('browse-tags-count'),
     activeTags: document.getElementById('active-tags'),
     resetBtn: document.getElementById('btn-reset'),
+    tbModal: document.getElementById('tag-browser-modal'),
+    tbSubtitle: document.getElementById('tb-subtitle'),
+    tbClose: document.getElementById('tb-close'),
+    tbSearch: document.getElementById('tb-search'),
+    tbSort: document.getElementById('tb-sort'),
+    tbHideEmpty: document.getElementById('tb-hide-empty'),
+    tbBreadcrumbs: document.getElementById('tb-breadcrumbs'),
+    tbList: document.getElementById('tb-list'),
+    tbSelected: document.getElementById('tb-selected'),
+    tbClear: document.getElementById('tb-clear'),
+    tbDone: document.getElementById('tb-done'),
     viewGrid: document.getElementById('btn-view-grid'),
     viewTable: document.getElementById('btn-view-table'),
     summaryTop: document.getElementById('results-summary'),
@@ -259,6 +297,9 @@
     if (p.has('view')) state.view = p.get('view') === 'table' ? 'table' : 'grid';
     if (p.has('tags')) state.includeTags = p.get('tags').split(',').filter(Boolean);
     if (p.has('xtags')) state.excludeTags = p.get('xtags').split(',').filter(Boolean);
+    if (p.get('tmode') === 'or') state.tagMode = 'or';
+    if (p.has('tspoil')) state.tagSpoil = Math.min(2, Math.max(0, Number(p.get('tspoil')) || 0));
+    if (p.get('tinh') === '0') state.tagInherit = false;
     if (p.has('p')) state.page = Math.max(1, Number(p.get('p')) || 1);
     if (p.get('admin') === '1') state.adminMode = true;
   }
@@ -279,6 +320,9 @@
     if (state.view !== 'grid') p.set('view', state.view);
     if (state.includeTags.length) p.set('tags', state.includeTags.join(','));
     if (state.excludeTags.length) p.set('xtags', state.excludeTags.join(','));
+    if (state.tagMode !== 'and') p.set('tmode', state.tagMode);
+    if (state.tagSpoil > 0) p.set('tspoil', String(state.tagSpoil));
+    if (!state.tagInherit) p.set('tinh', '0');
     if (state.page > 1) p.set('p', String(state.page));
     if (state.adminMode) p.set('admin', '1');
 
@@ -300,6 +344,9 @@
     el.platform.value = state.platform;
     el.minRating.value = String(state.minRating);
     el.minVotes.value = String(state.minVotes);
+    el.tagMode.value = state.tagMode;
+    el.tagSpoil.value = String(state.tagSpoil);
+    el.tagInherit.checked = state.tagInherit;
     el.viewGrid.classList.toggle('active', state.view === 'grid');
     el.viewTable.classList.toggle('active', state.view === 'table');
     renderActiveTags();
@@ -372,6 +419,211 @@
     return true;
   }
 
+  function buildTagTaxonomy(rawTags) {
+    state.tags = rawTags || {};
+    state.tagMeta = new Map();
+    state.tagChildren = new Map();
+    state.tagAncestors = new Map();
+    state.tagDescendants = new Map();
+    state.tagRootsByCat = { cont: [], ero: [], tech: [] };
+
+    for (const [id, tuple] of Object.entries(state.tags)) {
+      const name = tuple[0] || id;
+      const cat = tuple[1] || 'cont';
+      const parents = Array.isArray(tuple[2]) ? tuple[2] : [];
+      const aliases = typeof tuple[3] === 'string' ? tuple[3] : '';
+      const desc = typeof tuple[4] === 'string' ? tuple[4] : '';
+      const applicable = tuple[5] !== 0;
+
+      state.tagMeta.set(id, {
+        id,
+        name,
+        cat,
+        parents,
+        aliases,
+        desc,
+        applicable,
+        nameLower: name.toLowerCase(),
+        aliasLower: aliases.toLowerCase(),
+        descLower: desc.toLowerCase(),
+        path: '',
+      });
+    }
+
+    // Build children adjacency & roots
+    for (const t of state.tagMeta.values()) {
+      const validParents = t.parents.filter((pid) => state.tagMeta.has(pid));
+      t.parents = validParents;
+      if (validParents.length === 0) {
+        if (!state.tagRootsByCat[t.cat]) state.tagRootsByCat[t.cat] = [];
+        state.tagRootsByCat[t.cat].push(t.id);
+      } else {
+        for (const pid of validParents) {
+          let kids = state.tagChildren.get(pid);
+          if (!kids) {
+            kids = [];
+            state.tagChildren.set(pid, kids);
+          }
+          kids.push(t.id);
+        }
+      }
+    }
+
+    // Precompute primary parent breadcrumb path, ancestors (including self), and descendants (including self)
+    const getAncestors = (tid) => {
+      if (state.tagAncestors.has(tid)) return state.tagAncestors.get(tid);
+      const seen = new Set([tid]);
+      const stack = [tid];
+      while (stack.length) {
+        const cur = stack.pop();
+        const meta = state.tagMeta.get(cur);
+        if (!meta) continue;
+        for (const pid of meta.parents) {
+          if (!seen.has(pid)) {
+            seen.add(pid);
+            stack.push(pid);
+          }
+        }
+      }
+      const arr = Array.from(seen);
+      state.tagAncestors.set(tid, arr);
+      return arr;
+    };
+
+    const getDescendants = (tid) => {
+      if (state.tagDescendants.has(tid)) return state.tagDescendants.get(tid);
+      const seen = new Set([tid]);
+      const stack = [tid];
+      while (stack.length) {
+        const cur = stack.pop();
+        const kids = state.tagChildren.get(cur);
+        if (!kids) continue;
+        for (const cid of kids) {
+          if (!seen.has(cid)) {
+            seen.add(cid);
+            stack.push(cid);
+          }
+        }
+      }
+      state.tagDescendants.set(tid, seen);
+      return seen;
+    };
+
+    for (const t of state.tagMeta.values()) {
+      getAncestors(t.id);
+      getDescendants(t.id);
+
+      // Build primary path (walking parents[0])
+      const chain = [];
+      const seen = new Set([t.id]);
+      let cur = t.parents[0];
+      while (cur && !seen.has(cur) && chain.length < 6) {
+        seen.add(cur);
+        const pm = state.tagMeta.get(cur);
+        if (!pm) break;
+        chain.unshift(pm.name);
+        cur = pm.parents[0];
+      }
+      t.path = chain.join(' › ');
+    }
+
+    state.tagList = Array.from(state.tagMeta.values()).sort((a, b) => a.name.localeCompare(b.name));
+    state.tagCountCacheKey = '';
+  }
+
+  function ensureTagCounts() {
+    const key = `${state.lang}|${state.tagSpoil}|${state.tagInherit ? 1 : 0}`;
+    if (state.tagCountCacheKey === key) return state.tagCounts;
+
+    const counts = new Map();
+    const spoil = state.tagSpoil;
+    const inherit = state.tagInherit;
+
+    for (const vn of state.vns) {
+      if (state.lang !== 'all' && (!vn.mtl || !vn.mtl[state.lang])) continue;
+
+      const direct = [];
+      if (vn.tg && vn.tg.length) direct.push(...vn.tg);
+      if (spoil >= 1 && vn.tg1 && vn.tg1.length) direct.push(...vn.tg1);
+      if (spoil >= 2 && vn.tg2 && vn.tg2.length) direct.push(...vn.tg2);
+      if (direct.length === 0) continue;
+
+      if (inherit) {
+        const seen = new Set();
+        for (const tid of direct) {
+          const ancs = state.tagAncestors.get(tid);
+          if (ancs) {
+            for (const a of ancs) seen.add(a);
+          } else {
+            seen.add(tid);
+          }
+        }
+        for (const tid of seen) {
+          counts.set(tid, (counts.get(tid) || 0) + 1);
+        }
+      } else {
+        for (const tid of direct) {
+          counts.set(tid, (counts.get(tid) || 0) + 1);
+        }
+      }
+    }
+
+    state.tagCounts = counts;
+    state.tagCountCacheKey = key;
+    return counts;
+  }
+
+  function getTagMatchSet(tid) {
+    if (state.tagInherit) {
+      return state.tagDescendants.get(tid) || new Set([tid]);
+    }
+    return new Set([tid]);
+  }
+
+  function vnMatchesTagSet(vn, targetSet, maxSpoil) {
+    if (vn.tg) {
+      for (let i = 0; i < vn.tg.length; i++) {
+        if (targetSet.has(vn.tg[i])) return true;
+      }
+    }
+    if (maxSpoil >= 1 && vn.tg1) {
+      for (let i = 0; i < vn.tg1.length; i++) {
+        if (targetSet.has(vn.tg1[i])) return true;
+      }
+    }
+    if (maxSpoil >= 2 && vn.tg2) {
+      for (let i = 0; i < vn.tg2.length; i++) {
+        if (targetSet.has(vn.tg2[i])) return true;
+      }
+    }
+    return false;
+  }
+
+  function setTagFilter(tid, mode) {
+    if (!tid) return;
+    if (mode === 'include') {
+      if (state.includeTags.includes(tid)) {
+        state.includeTags = state.includeTags.filter((x) => x !== tid);
+      } else {
+        state.includeTags.push(tid);
+        state.excludeTags = state.excludeTags.filter((x) => x !== tid);
+      }
+    } else if (mode === 'exclude') {
+      if (state.excludeTags.includes(tid)) {
+        state.excludeTags = state.excludeTags.filter((x) => x !== tid);
+      } else {
+        state.excludeTags.push(tid);
+        state.includeTags = state.includeTags.filter((x) => x !== tid);
+      }
+    } else {
+      state.includeTags = state.includeTags.filter((x) => x !== tid);
+      state.excludeTags = state.excludeTags.filter((x) => x !== tid);
+    }
+    renderActiveTags();
+    applyFilters(true);
+    if (state.tbOpen) renderTagBrowser();
+  }
+
   function applyFilters(resetPage = true) {
     if (resetPage) state.page = 1;
     const tokens = state.q
@@ -379,6 +631,11 @@
       .toLowerCase()
       .split(/\s+/)
       .filter(Boolean);
+
+    const includeSets = state.includeTags.map((tid) => getTagMatchSet(tid));
+    const excludeSets = state.excludeTags.map((tid) => getTagMatchSet(tid));
+    const maxSpoil = state.tagSpoil;
+    const matchAny = state.tagMode === 'or';
 
     const out = [];
     for (const vn of state.vns) {
@@ -405,20 +662,31 @@
       if (state.minRating > 0 && (vn.r || 0) < state.minRating) continue;
       if (state.minVotes > 0 && (vn.vc || 0) < state.minVotes) continue;
 
-      if (state.includeTags.length) {
-        let ok = true;
-        for (const tid of state.includeTags) {
-          if (!vn.tg || !vn.tg.includes(tid)) {
-            ok = false;
-            break;
+      if (includeSets.length) {
+        if (matchAny) {
+          let anyOk = false;
+          for (let i = 0; i < includeSets.length; i++) {
+            if (vnMatchesTagSet(vn, includeSets[i], maxSpoil)) {
+              anyOk = true;
+              break;
+            }
           }
+          if (!anyOk) continue;
+        } else {
+          let allOk = true;
+          for (let i = 0; i < includeSets.length; i++) {
+            if (!vnMatchesTagSet(vn, includeSets[i], maxSpoil)) {
+              allOk = false;
+              break;
+            }
+          }
+          if (!allOk) continue;
         }
-        if (!ok) continue;
       }
-      if (state.excludeTags.length) {
+      if (excludeSets.length) {
         let bad = false;
-        for (const tid of state.excludeTags) {
-          if (vn.tg && vn.tg.includes(tid)) {
+        for (let i = 0; i < excludeSets.length; i++) {
+          if (vnMatchesTagSet(vn, excludeSets[i], maxSpoil)) {
             bad = true;
             break;
           }
@@ -474,8 +742,15 @@
       state.minRating > 0 ||
       state.minVotes > 0 ||
       state.includeTags.length > 0 ||
-      state.excludeTags.length > 0;
+      state.excludeTags.length > 0 ||
+      state.tagMode !== 'and' ||
+      state.tagSpoil > 0 ||
+      !state.tagInherit;
     el.resetBtn.classList.toggle('hidden', !hasActiveFilter);
+
+    if (el.tbDone) {
+      el.tbDone.textContent = `Show ${out.length.toLocaleString()} matching VN${out.length === 1 ? '' : 's'}`;
+    }
 
     writeUrlState();
     renderResults();
@@ -580,9 +855,12 @@
         const tagsHtml = (vn.tg || [])
           .slice(0, 7)
           .map((tid) => {
-            const info = state.tags[tid];
-            if (!info) return '';
-            return `<button type="button" class="vn-tag-btn" data-tag="${esc(tid)}" title="Filter by tag: ${esc(info[0])}">${esc(info[0])}</button>`;
+            const meta = state.tagMeta.get(tid);
+            if (!meta) return '';
+            const tip = meta.desc
+              ? `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — ${meta.desc}\nClick to include · Shift+Click to exclude`
+              : `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — Click to include · Shift+Click to exclude`;
+            return `<button type="button" class="vn-tag-btn" data-tag="${esc(tid)}" title="${esc(tip)}">${esc(meta.name)}</button>`;
           })
           .join('');
 
@@ -673,14 +951,10 @@
     });
 
     el.container.querySelectorAll('.vn-tag-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
         const tid = btn.dataset.tag;
-        if (tid && !state.includeTags.includes(tid)) {
-          state.includeTags.push(tid);
-          state.excludeTags = state.excludeTags.filter((x) => x !== tid);
-          renderActiveTags();
-          applyFilters(true);
-        }
+        if (!tid) return;
+        setTagFilter(tid, e.shiftKey ? 'exclude' : 'include');
       });
     });
 
@@ -802,87 +1076,465 @@
     wireModelAndAdminButtons();
   }
 
-  function renderActiveTags() {
+  function renderTagChipsInto(targetEl) {
     const chips = [
       ...state.includeTags.map((tid) => ({ tid, type: 'include' })),
       ...state.excludeTags.map((tid) => ({ tid, type: 'exclude' })),
     ];
-    el.activeTags.innerHTML = chips
+    targetEl.innerHTML = chips
       .map(({ tid, type }) => {
-        const name = (state.tags[tid] && state.tags[tid][0]) || tid;
+        const meta = state.tagMeta.get(tid);
+        const name = meta ? meta.name : tid;
         const prefix = type === 'include' ? '+' : '−';
-        return `<span class="tag-chip ${type}" data-tid="${esc(tid)}" data-type="${type}" title="Click to remove">${prefix} ${esc(name)} &times;</span>`;
+        const flipTitle = type === 'include' ? 'Switch to Exclude (−)' : 'Switch to Include (+)';
+        return `
+          <span class="tag-chip ${type}" data-tid="${esc(tid)}" data-type="${type}">
+            <button type="button" class="tag-chip-flip" data-tid="${esc(tid)}" data-next="${type === 'include' ? 'exclude' : 'include'}" title="${flipTitle}">${prefix}</button>
+            <span>${esc(name)}</span>
+            <button type="button" class="tag-chip-remove" data-tid="${esc(tid)}" title="Remove tag">&times;</button>
+          </span>
+        `;
       })
       .join('');
 
-    el.activeTags.querySelectorAll('.tag-chip').forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const tid = chip.dataset.tid;
-        state.includeTags = state.includeTags.filter((x) => x !== tid);
-        state.excludeTags = state.excludeTags.filter((x) => x !== tid);
-        renderActiveTags();
-        applyFilters(true);
+    targetEl.querySelectorAll('.tag-chip-flip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTagFilter(btn.dataset.tid, btn.dataset.next);
+      });
+    });
+    targetEl.querySelectorAll('.tag-chip-remove').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTagFilter(btn.dataset.tid, 'remove');
       });
     });
   }
 
+  function renderActiveTags() {
+    renderTagChipsInto(el.activeTags);
+    const totalActive = state.includeTags.length + state.excludeTags.length;
+    if (el.browseTagsCount) {
+      el.browseTagsCount.textContent = String(totalActive);
+      el.browseTagsCount.classList.toggle('hidden', totalActive === 0);
+    }
+    if (state.tbOpen && el.tbSelected) {
+      renderTagChipsInto(el.tbSelected);
+    }
+  }
+
+  function searchTagsRanked(rawQuery, catFilter = 'all') {
+    const q = rawQuery.trim().toLowerCase();
+    const counts = ensureTagCounts();
+    const tokens = q ? q.split(/\s+/).filter(Boolean) : [];
+    const scored = [];
+
+    for (const t of state.tagList) {
+      if (catFilter !== 'all' && catFilter !== 'popular' && t.cat !== catFilter) continue;
+
+      const cnt = counts.get(t.id) || 0;
+      if (!tokens.length) {
+        scored.push({ t, cnt, score: cnt });
+        continue;
+      }
+
+      let nameExact = t.nameLower === q;
+      let namePrefix = t.nameLower.startsWith(q);
+      let matched = true;
+      let matchQuality = 0;
+
+      for (const tok of tokens) {
+        if (t.nameLower.includes(tok)) {
+          matchQuality += 10;
+        } else if (t.aliasLower && t.aliasLower.includes(tok)) {
+          matchQuality += 7;
+        } else if (t.descLower && t.descLower.includes(tok)) {
+          matchQuality += 3;
+        } else {
+          matched = false;
+          break;
+        }
+      }
+      if (!matched) continue;
+
+      let rank = matchQuality * 10000 + Math.min(cnt, 9999);
+      if (nameExact) rank += 1000000;
+      else if (namePrefix) rank += 200000;
+      scored.push({ t, cnt, score: rank });
+    }
+
+    scored.sort((a, b) => (b.score - a.score) || a.t.name.localeCompare(b.t.name));
+    return scored;
+  }
+
   function setupTagAutocomplete() {
-    el.tagInput.addEventListener('input', () => {
+    let activeIdx = -1;
+    let currentMatches = [];
+
+    const closeSuggestions = () => {
+      el.tagSuggestions.classList.add('hidden');
+      activeIdx = -1;
+      currentMatches = [];
+    };
+
+    const renderSuggestions = () => {
       const raw = el.tagInput.value.trim();
       if (!raw) {
-        el.tagSuggestions.classList.add('hidden');
+        closeSuggestions();
         return;
       }
       const isExclude = raw.startsWith('-');
-      const query = (isExclude ? raw.slice(1) : raw).trim().toLowerCase();
+      const query = (isExclude ? raw.slice(1) : raw).trim();
       if (!query) {
-        el.tagSuggestions.classList.add('hidden');
+        closeSuggestions();
         return;
       }
 
-      const matches = state.tagList
-        .filter((t) => t.lower.includes(query))
-        .slice(0, 15);
-
-      if (!matches.length) {
-        el.tagSuggestions.classList.add('hidden');
+      currentMatches = searchTagsRanked(query, 'all').slice(0, 18);
+      if (!currentMatches.length) {
+        el.tagSuggestions.innerHTML = `<div class="tb-empty" style="padding:12px">No tags match "${esc(query)}". Try Browse Tags to explore the full tree.</div>`;
+        el.tagSuggestions.classList.remove('hidden');
+        activeIdx = -1;
         return;
       }
 
-      el.tagSuggestions.innerHTML = matches
-        .map(
-          (t) => `
-          <div class="tag-suggestion-item" data-tid="${esc(t.id)}" data-exclude="${isExclude ? '1' : '0'}">
-            <span>${isExclude ? '− ' : '+ '}${esc(t.name)}</span>
-            <span class="tag-suggestion-cat">${esc(t.cat)}</span>
-          </div>
-        `
-        )
+      activeIdx = 0;
+      el.tagSuggestions.innerHTML = currentMatches
+        .map(({ t, cnt }, idx) => {
+          const isInc = state.includeTags.includes(t.id);
+          const isExc = state.excludeTags.includes(t.id);
+          const catLabel = CAT_LABELS[t.cat] || t.cat;
+          return `
+            <div class="tag-suggestion-item ${idx === activeIdx ? 'kb-active' : ''}" data-idx="${idx}" data-tid="${esc(t.id)}" data-exclude="${isExclude ? '1' : '0'}">
+              <div class="tag-sug-main">
+                <div class="tag-sug-title">
+                  <span>${esc(t.name)}</span>
+                  <span class="cat-badge cat-${esc(t.cat)}">${esc(catLabel)}</span>
+                  ${t.aliases ? `<span class="tb-aliases">aka ${esc(t.aliases.slice(0, 48))}</span>` : ''}
+                </div>
+                ${t.path ? `<div class="tag-sug-path">${esc(t.path)}</div>` : ''}
+              </div>
+              <div class="tag-sug-actions">
+                <span class="tag-sug-count">${cnt.toLocaleString()}</span>
+                <button type="button" class="tag-act-btn inc ${isInc ? 'active' : ''}" data-tid="${esc(t.id)}" data-act="include" title="Include tag">+</button>
+                <button type="button" class="tag-act-btn exc ${isExc ? 'active' : ''}" data-tid="${esc(t.id)}" data-act="exclude" title="Exclude tag">&minus;</button>
+              </div>
+            </div>
+          `;
+        })
         .join('');
       el.tagSuggestions.classList.remove('hidden');
 
+      el.tagSuggestions.querySelectorAll('.tag-act-btn').forEach((btn) => {
+        btn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setTagFilter(btn.dataset.tid, btn.dataset.act);
+          el.tagInput.value = '';
+          closeSuggestions();
+        });
+      });
+
       el.tagSuggestions.querySelectorAll('.tag-suggestion-item').forEach((item) => {
         item.addEventListener('mousedown', (e) => {
+          if (e.target.closest('.tag-act-btn')) return;
           e.preventDefault();
           const tid = item.dataset.tid;
           const exc = item.dataset.exclude === '1';
-          if (exc) {
-            if (!state.excludeTags.includes(tid)) state.excludeTags.push(tid);
-            state.includeTags = state.includeTags.filter((x) => x !== tid);
-          } else {
-            if (!state.includeTags.includes(tid)) state.includeTags.push(tid);
-            state.excludeTags = state.excludeTags.filter((x) => x !== tid);
-          }
+          setTagFilter(tid, exc ? 'exclude' : 'include');
           el.tagInput.value = '';
-          el.tagSuggestions.classList.add('hidden');
-          renderActiveTags();
-          applyFilters(true);
+          closeSuggestions();
         });
       });
+    };
+
+    const highlightActive = () => {
+      el.tagSuggestions.querySelectorAll('.tag-suggestion-item').forEach((node, i) => {
+        node.classList.toggle('kb-active', i === activeIdx);
+        if (i === activeIdx) node.scrollIntoView({ block: 'nearest' });
+      });
+    };
+
+    el.tagInput.addEventListener('input', renderSuggestions);
+
+    el.tagInput.addEventListener('keydown', (e) => {
+      if (el.tagSuggestions.classList.contains('hidden') || !currentMatches.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeIdx = (activeIdx + 1) % currentMatches.length;
+        highlightActive();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeIdx = (activeIdx - 1 + currentMatches.length) % currentMatches.length;
+        highlightActive();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        const picked = currentMatches[Math.max(0, activeIdx)];
+        if (picked) {
+          const isExclude = el.tagInput.value.trim().startsWith('-');
+          setTagFilter(picked.t.id, isExclude ? 'exclude' : 'include');
+          el.tagInput.value = '';
+          closeSuggestions();
+        }
+      } else if (e.key === 'Escape') {
+        closeSuggestions();
+      }
     });
 
     el.tagInput.addEventListener('blur', () => {
-      setTimeout(() => el.tagSuggestions.classList.add('hidden'), 150);
+      setTimeout(closeSuggestions, 160);
+    });
+  }
+
+  function openTagBrowser(cat = null) {
+    if (cat) {
+      state.tbCat = cat;
+      state.tbTrail = [];
+    }
+    state.tbOpen = true;
+    el.tbModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+    syncTagBrowserTabs();
+    renderTagBrowser();
+    el.tbSearch.focus();
+  }
+
+  function closeTagBrowser() {
+    state.tbOpen = false;
+    el.tbModal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  function syncTagBrowserTabs() {
+    el.tbModal.querySelectorAll('.tb-tab').forEach((tab) => {
+      tab.classList.toggle('active', tab.dataset.cat === state.tbCat);
+    });
+  }
+
+  function renderTagBrowser() {
+    const counts = ensureTagCounts();
+    const langLabel = state.lang === 'all' ? 'all languages' : langName(state.lang);
+    el.tbSubtitle.textContent =
+      `${state.tagList.length.toLocaleString()} searchable VNDB tags · counts for ${langLabel}` +
+      (state.tagInherit ? ' (including child tags)' : ' (direct tags only)');
+
+    renderTagChipsInto(el.tbSelected);
+    el.tbDone.textContent = `Show ${state.filtered.length.toLocaleString()} matching VN${state.filtered.length === 1 ? '' : 's'}`;
+
+    const q = state.tbQuery.trim();
+    const isTreeCat = state.tbCat === 'cont' || state.tbCat === 'ero' || state.tbCat === 'tech';
+
+    // Breadcrumbs only when in a tree category and not searching
+    if (isTreeCat && !q && state.tbTrail.length > 0) {
+      const crumbs = [
+        `<button type="button" class="tb-crumb-btn" data-depth="-1">${esc(CAT_LABELS[state.tbCat])} (Root)</button>`,
+      ];
+      state.tbTrail.forEach((tid, idx) => {
+        const meta = state.tagMeta.get(tid);
+        const label = meta ? meta.name : tid;
+        crumbs.push('<span class="tb-crumb-sep">&rsaquo;</span>');
+        if (idx === state.tbTrail.length - 1) {
+          crumbs.push(`<span class="tb-crumb-cur">${esc(label)}</span>`);
+        } else {
+          crumbs.push(`<button type="button" class="tb-crumb-btn" data-depth="${idx}">${esc(label)}</button>`);
+        }
+      });
+      el.tbBreadcrumbs.innerHTML = crumbs.join('');
+      el.tbBreadcrumbs.classList.remove('hidden');
+      el.tbBreadcrumbs.querySelectorAll('.tb-crumb-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const depth = Number(btn.dataset.depth);
+          state.tbTrail = depth < 0 ? [] : state.tbTrail.slice(0, depth + 1);
+          renderTagBrowser();
+        });
+      });
+    } else {
+      el.tbBreadcrumbs.classList.add('hidden');
+      el.tbBreadcrumbs.innerHTML = '';
+    }
+
+    // Gather candidate tag items
+    let items = [];
+    if (q) {
+      const catFilter = state.tbCat === 'popular' || state.tbCat === 'all' ? 'all' : state.tbCat;
+      items = searchTagsRanked(q, catFilter);
+    } else if (state.tbCat === 'popular') {
+      items = state.tagList
+        .filter((t) => t.applicable)
+        .map((t) => ({ t, cnt: counts.get(t.id) || 0 }))
+        .sort((a, b) => (b.cnt - a.cnt) || a.t.name.localeCompare(b.t.name));
+    } else if (state.tbCat === 'all') {
+      items = state.tagList.map((t) => ({ t, cnt: counts.get(t.id) || 0 }));
+    } else {
+      // Tree category: show roots or children of current trail tip
+      const curParent = state.tbTrail.length ? state.tbTrail[state.tbTrail.length - 1] : null;
+      const ids = curParent
+        ? state.tagChildren.get(curParent) || []
+        : state.tagRootsByCat[state.tbCat] || [];
+      items = ids
+        .map((id) => state.tagMeta.get(id))
+        .filter(Boolean)
+        .map((t) => ({ t, cnt: counts.get(t.id) || 0 }));
+    }
+
+    if (state.tbHideEmpty) {
+      items = items.filter((item) => {
+        if (item.cnt > 0) return true;
+        // Always keep already-selected tags visible
+        return state.includeTags.includes(item.t.id) || state.excludeTags.includes(item.t.id);
+      });
+    }
+
+    if (!q && state.tbCat !== 'popular') {
+      if (state.tbSort === 'alpha') {
+        items.sort((a, b) => a.t.name.localeCompare(b.t.name));
+      } else {
+        items.sort((a, b) => (b.cnt - a.cnt) || a.t.name.localeCompare(b.t.name));
+      }
+    } else if (q && state.tbSort === 'alpha') {
+      items.sort((a, b) => a.t.name.localeCompare(b.t.name));
+    }
+
+    if (!items.length) {
+      el.tbList.innerHTML = `<div class="tb-empty">No tags found${q ? ` matching "${esc(q)}"` : ''}. ${state.tbHideEmpty ? 'Try unchecking "Hide empty (0 VNs)".' : ''}</div>`;
+      return;
+    }
+
+    const totalFound = items.length;
+    const display = items.slice(0, 200);
+    const showPath = Boolean(q) || state.tbCat === 'popular' || state.tbCat === 'all';
+
+    el.tbList.innerHTML =
+      display
+        .map(({ t, cnt }) => {
+          const isInc = state.includeTags.includes(t.id);
+          const isExc = state.excludeTags.includes(t.id);
+          const rowState = isInc ? 'state-inc' : isExc ? 'state-exc' : '';
+          const kids = state.tagChildren.get(t.id) || [];
+          const kidCount = state.tbHideEmpty
+            ? kids.filter((cid) => (counts.get(cid) || 0) > 0).length
+            : kids.length;
+          const canDrill = kidCount > 0;
+          const catLabel = CAT_LABELS[t.cat] || t.cat;
+
+          return `
+            <div class="tb-row ${rowState}" data-tid="${esc(t.id)}">
+              <div class="tb-row-info">
+                <div class="tb-row-head">
+                  <button type="button" class="tb-tag-name ${canDrill ? 'drillable' : ''}" data-drill="${canDrill ? esc(t.id) : ''}" data-cat="${esc(t.cat)}">
+                    ${esc(t.name)}
+                  </button>
+                  <span class="cat-badge cat-${esc(t.cat)}">${esc(catLabel)}</span>
+                  ${!t.applicable ? `<span class="tb-meta-pill" title="Category container tag — matches all child tags">Category</span>` : ''}
+                  ${t.aliases ? `<span class="tb-aliases">aka ${esc(t.aliases)}</span>` : ''}
+                </div>
+                ${showPath && t.path ? `<div class="tb-path">${esc(t.path)}</div>` : ''}
+                ${t.desc ? `<div class="tb-desc">${esc(t.desc)}</div>` : ''}
+              </div>
+              <div class="tb-row-right">
+                ${
+                  canDrill
+                    ? `<button type="button" class="tb-sub-btn" data-drill="${esc(t.id)}" data-cat="${esc(t.cat)}" title="Browse ${kidCount} subtags">&rsaquo; ${kidCount} subtag${kidCount === 1 ? '' : 's'}</button>`
+                    : ''
+                }
+                <span class="tb-count" title="${cnt.toLocaleString()} MTL VNs">${cnt.toLocaleString()} VN${cnt === 1 ? '' : 's'}</span>
+                <button type="button" class="tag-act-btn inc ${isInc ? 'active' : ''}" data-tid="${esc(t.id)}" data-act="include" title="Include tag">+</button>
+                <button type="button" class="tag-act-btn exc ${isExc ? 'active' : ''}" data-tid="${esc(t.id)}" data-act="exclude" title="Exclude tag">&minus;</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('') +
+      (totalFound > display.length
+        ? `<div class="tb-more-note">Showing top ${display.length} of ${totalFound.toLocaleString()} tags — use search above to narrow further.</div>`
+        : '');
+
+    el.tbList.querySelectorAll('[data-drill]').forEach((btn) => {
+      const tid = btn.dataset.drill;
+      if (!tid) return;
+      btn.addEventListener('click', () => {
+        const cat = btn.dataset.cat;
+        if (state.tbCat !== cat || state.tbQuery) {
+          // Jump into that category's tree with the tag's primary ancestor chain as trail
+          state.tbCat = cat;
+          state.tbQuery = '';
+          el.tbSearch.value = '';
+          const trail = [tid];
+          const seen = new Set([tid]);
+          let cur = (state.tagMeta.get(tid) && state.tagMeta.get(tid).parents[0]) || null;
+          while (cur && !seen.has(cur) && trail.length < 8) {
+            seen.add(cur);
+            trail.unshift(cur);
+            const pm = state.tagMeta.get(cur);
+            cur = pm ? pm.parents[0] : null;
+          }
+          state.tbTrail = trail;
+          syncTagBrowserTabs();
+        } else {
+          state.tbTrail.push(tid);
+        }
+        el.tbList.scrollTop = 0;
+        renderTagBrowser();
+      });
+    });
+
+    el.tbList.querySelectorAll('.tag-act-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTagFilter(btn.dataset.tid, btn.dataset.act);
+      });
+    });
+  }
+
+  function setupTagBrowser() {
+    el.browseTagsBtn.addEventListener('click', () => openTagBrowser());
+    document.querySelectorAll('[data-open-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => openTagBrowser(btn.dataset.openCat));
+    });
+
+    el.tbClose.addEventListener('click', closeTagBrowser);
+    el.tbDone.addEventListener('click', closeTagBrowser);
+    el.tbModal.addEventListener('click', (e) => {
+      if (e.target === el.tbModal) closeTagBrowser();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.tbOpen) closeTagBrowser();
+    });
+
+    el.tbModal.querySelectorAll('.tb-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        state.tbCat = tab.dataset.cat;
+        state.tbTrail = [];
+        syncTagBrowserTabs();
+        el.tbList.scrollTop = 0;
+        renderTagBrowser();
+      });
+    });
+
+    let tbSearchTimer = null;
+    el.tbSearch.addEventListener('input', () => {
+      state.tbQuery = el.tbSearch.value;
+      clearTimeout(tbSearchTimer);
+      tbSearchTimer = setTimeout(() => {
+        el.tbList.scrollTop = 0;
+        renderTagBrowser();
+      }, 90);
+    });
+
+    el.tbSort.addEventListener('change', () => {
+      state.tbSort = el.tbSort.value;
+      renderTagBrowser();
+    });
+
+    el.tbHideEmpty.addEventListener('change', () => {
+      state.tbHideEmpty = el.tbHideEmpty.checked;
+      renderTagBrowser();
+    });
+
+    el.tbClear.addEventListener('click', () => {
+      if (!state.includeTags.length && !state.excludeTags.length) return;
+      state.includeTags = [];
+      state.excludeTags = [];
+      renderActiveTags();
+      applyFilters(true);
+      renderTagBrowser();
     });
   }
 
@@ -984,6 +1636,14 @@
     bindSelect(el.platform, 'platform');
     bindSelect(el.minRating, 'minRating', true);
     bindSelect(el.minVotes, 'minVotes', true);
+    bindSelect(el.tagMode, 'tagMode');
+    bindSelect(el.tagSpoil, 'tagSpoil', true);
+
+    el.tagInherit.addEventListener('change', () => {
+      state.tagInherit = el.tagInherit.checked;
+      applyFilters(true);
+      if (state.tbOpen) renderTagBrowser();
+    });
 
     el.viewGrid.addEventListener('click', () => {
       state.view = 'grid';
@@ -1019,6 +1679,9 @@
       state.minVotes = 0;
       state.includeTags = [];
       state.excludeTags = [];
+      state.tagMode = 'and';
+      state.tagSpoil = 0;
+      state.tagInherit = true;
       syncControlsFromState();
       applyFilters(true);
     });
@@ -1086,6 +1749,7 @@
     });
 
     setupTagAutocomplete();
+    setupTagBrowser();
   }
 
   async function init() {
@@ -1095,15 +1759,23 @@
     wireEvents();
 
     try {
-      const resp = await fetch('data/catalog.json');
-      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading data/catalog.json`);
-      const catalog = await resp.json();
+      const [catResp, tagsResp] = await Promise.all([
+        fetch('data/catalog.json'),
+        fetch('data/tags.json').catch(() => null),
+      ]);
+      if (!catResp.ok) throw new Error(`HTTP ${catResp.status} loading data/catalog.json`);
+      const catalog = await catResp.json();
+      let tagsPayload = null;
+      if (tagsResp && tagsResp.ok) {
+        try {
+          tagsPayload = await tagsResp.json();
+        } catch {
+          tagsPayload = null;
+        }
+      }
 
       state.catalog = catalog;
-      state.tags = catalog.tags || {};
-      state.tagList = Object.entries(state.tags)
-        .map(([id, [name, cat]]) => ({ id, name, cat, lower: name.toLowerCase() }))
-        .sort((a, b) => a.name.localeCompare(b.name));
+      buildTagTaxonomy((tagsPayload && tagsPayload.tags) || catalog.tags || {});
 
       // Pre-build lowercase search string per VN (including detected models)
       state.vns = (catalog.vns || []).map((vn) => {
