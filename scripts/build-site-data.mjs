@@ -81,6 +81,8 @@ function extractModelsFromNotes(rawNotes) {
   const text = rawNotes
     .replace(/\[url=[^\]]*\]/gi, ' ')
     .replace(/\[\/?url\]/gi, ' ')
+    .replace(/\[\/?(?:b|i|u|s)\]/gi, '')
+    .replace(/\[\/?(?:spoiler|code|quote|raw)\]/gi, ' ')
     .replace(/https?:\/\/\S+/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -96,24 +98,50 @@ function extractModelsFromNotes(rawNotes) {
     }
   };
 
-  // --- Claude (Opus / Sonnet / Haiku / Claude X.Y) ---
+  const titleCase = (s) => s[0].toUpperCase() + s.slice(1).toLowerCase();
+  const normClaudeVer = (v) => v.replace('-', '.');
+
+  // --- Claude (Opus / Sonnet / Haiku / Claude X.Y, including API IDs like claude-3-5-sonnet-20241022) ---
   let hasSpecificClaude = false;
+  // "Claude 3.5 Sonnet", "claude-3-5-sonnet-20241022", "Claude 3.7 Sonnet / Haiku"
   matchAll(
-    /\b(?:claude[\s-]*)?(opus|sonnet|haiku)[\s-]*(\d+(?:\.\d+)?)\b/gi,
+    /\bclaude[\s-]*(\d{1,2}(?:[.-]\d{1,2})?)[\s-]*(opus|sonnet|haiku)(?:\s*(?:\/|\+|&|\band\b)\s*(opus|sonnet|haiku))?\b/gi,
     (m) => {
       hasSpecificClaude = true;
-      const tier = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-      return `Claude ${tier} ${m[2]}`;
+      const ver = normClaudeVer(m[1]);
+      if (m[3]) found.add(`Claude ${titleCase(m[3])} ${ver}`);
+      return `Claude ${titleCase(m[2])} ${ver}`;
     }
   );
+  // "Claude Opus 4.5", "claude-sonnet-4-6", "Opus 4.5", "Sonnet 3.5"
   matchAll(
-    /\bclaude[\s-]*(\d+(?:\.\d+)?)(?:[\s-]*(opus|sonnet|haiku))?\b/gi,
+    /\b(?:claude[\s-]*)?(opus|sonnet|haiku)[\s-]*(\d{1,2}(?:[.-]\d{1,2})?)\b/gi,
     (m) => {
+      const ver = normClaudeVer(m[2]);
+      const major = Number(ver.split('.')[0]);
+      if (!Number.isFinite(major) || major < 1 || major > 20) return '';
       hasSpecificClaude = true;
-      if (m[2]) {
-        const tier = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-        return `Claude ${tier} ${m[1]}`;
-      }
+      return `Claude ${titleCase(m[1])} ${ver}`;
+    }
+  );
+  // Shorthand "<ver> Sonnet/Opus/Haiku" without repeated "Claude" (e.g. "Claude 3.5 Sonnet + 3.7 Sonnet")
+  matchAll(
+    /\b(\d{1,2}(?:[.-]\d{1,2})?)[\s-]*(opus|sonnet|haiku)\b/gi,
+    (m) => {
+      const ver = normClaudeVer(m[1]);
+      const major = Number(ver.split('.')[0]);
+      if (!Number.isFinite(major) || major < 1 || major > 20) return '';
+      hasSpecificClaude = true;
+      return `Claude ${titleCase(m[2])} ${ver}`;
+    }
+  );
+  // Bare "Claude 3.5" / "Claude 4" (only if not followed by tier or sub-version already captured)
+  matchAll(
+    /\bclaude[\s-]*(\d{1,2}(?:\.\d{1,2})?)(?![.-]\d|[\s-]*(?:opus|sonnet|haiku))\b/gi,
+    (m) => {
+      const major = Number(m[1].split('.')[0]);
+      if (!Number.isFinite(major) || major < 1 || major > 20) return '';
+      hasSpecificClaude = true;
       return `Claude ${m[1]}`;
     }
   );
@@ -121,35 +149,52 @@ function extractModelsFromNotes(rawNotes) {
     found.add('Claude');
   }
 
-  // --- GPT / OpenAI (GPT-4o, GPT-5, GPT-6 Astra, GPT Sol 6.2, Sol 6.2, Astra 6.2, o1/o3/o4, ChatGPT) ---
+  // --- GPT / OpenAI (GPT-4o, GPT-5, GPT-6 Astra, GPT-6.2 Sol, o1/o3/o4, ChatGPT) ---
   let hasSpecificGpt = false;
+  const normGptVer = (v) => v.toLowerCase().replace(/\.0$/, '');
   matchAll(
-    /\bgpt[\s-]*(sol|astra)[\s-]*(\d+(?:\.\d+)?)\b/gi,
+    /\bgpt[\s-]*(sol|astra)[\s-]*(\d{1,2}(?:\.\d{1,2})?)\b/gi,
     (m) => {
       hasSpecificGpt = true;
-      const sub = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-      return `GPT ${sub} ${m[2]}`;
+      return `GPT-${normGptVer(m[2])} ${titleCase(m[1])}`;
     }
   );
   matchAll(
-    /\bgpt[\s-]*(\d+(?:\.\d+)?[a-z]?)(?:[\s-]*(mini|nano|turbo|pro|astra|sol))?\b/gi,
+    /\bgpt[\s-]*(\d{1,2}(?:\.\d{1,2})?[a-z]?)(?:[\s-]*(mini|nano|turbo|pro|astra|sol))?(?:\s*(?:\/|\+|&|\band\b)\s*(mini|nano|turbo|pro|astra|sol))?\b/gi,
     (m) => {
       hasSpecificGpt = true;
-      const ver = m[1].toLowerCase();
-      if (m[2]) {
-        const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-        return `GPT-${ver} ${suf}`;
-      }
+      const ver = normGptVer(m[1]);
+      if (m[3]) found.add(`GPT-${ver} ${titleCase(m[3])}`);
+      if (m[2]) return `GPT-${ver} ${titleCase(m[2])}`;
       return `GPT-${ver}`;
     }
   );
+  // Follow-on GPT shorthand in the same note, e.g. "GPT-4o + 4o-mini" or "GPT-4o and 4.1 mini"
+  if (/\b(?:gpt|chatgpt|openai)\b/i.test(text)) {
+    matchAll(
+      /(?:\+|\/|&|,|\band\b|\bor\b|\bwith\b)\s*(\d{1,2}(?:\.\d{1,2})?o|\d{1,2}\.\d{1,2})[\s-]*(mini|nano|turbo|pro|astra|sol)\b/gi,
+      (m) => {
+        const ver = normGptVer(m[1]);
+        const major = Number(ver.replace(/[a-z]+$/i, '').split('.')[0]);
+        if (!Number.isFinite(major) || major < 3 || major > 20) return '';
+        // Skip if this is actually a Gemini tier like "2.5 Pro" in a mixed note
+        if (m[2].toLowerCase() === 'pro' && /\bgemini\b/i.test(text) && major < 4) return '';
+        hasSpecificGpt = true;
+        return `GPT-${ver} ${titleCase(m[2])}`;
+      }
+    );
+  }
   // Standalone "Sol 6.2" or "Astra 6.2" (common in 2026 VNDB notes)
-  matchAll(/\b(sol|astra)[\s-]+(\d+\.\d+)\b/gi, (m) => {
+  matchAll(/\b(sol|astra)[\s-]+(\d{1,2}\.\d{1,2})\b/gi, (m) => {
     hasSpecificGpt = true;
-    const sub = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-    return `GPT ${sub} ${m[2]}`;
+    return `GPT-${normGptVer(m[2])} ${titleCase(m[1])}`;
   });
-  matchAll(/\bopenai[\s-]*(o[134](?:-mini|-pro)?)\b/gi, (m) => {
+  // OpenAI o1/o3/o4 (explicit "OpenAI o3" or unambiguous "o3-mini" / "o4-mini" / "o1-pro")
+  matchAll(/\bopenai[\s-]*(o[134](?:-(?:mini|pro|preview))?)\b/gi, (m) => {
+    hasSpecificGpt = true;
+    return `OpenAI ${m[1].toLowerCase()}`;
+  });
+  matchAll(/\b(o[134]-(?:mini|pro|preview))\b/gi, (m) => {
     hasSpecificGpt = true;
     return `OpenAI ${m[1].toLowerCase()}`;
   });
@@ -159,40 +204,102 @@ function extractModelsFromNotes(rawNotes) {
 
   // --- Gemini (Gemini 4 Neon, Gemini Carbon, Gemini 2.5 Pro/Flash, etc.) ---
   let hasSpecificGemini = false;
+  const normGeminiVer = (v) => v.replace(/^([3-9]\d*)\.0$/, '$1');
+  const normGeminiTier = (t) => {
+    const low = t.toLowerCase().replace(/[\s-]+/g, ' ').trim();
+    if (low === 'flash lite') return 'Flash-Lite';
+    return titleCase(low);
+  };
+  // Standard "Gemini 2.5 Pro", "Gemini 2.5 Pro / Flash", "Gemini 3.0 Pro + Flash-Lite"
   matchAll(
-    /\bgemini[\s-]+(\d+(?:\.\d+)?)[\s-]*(pro|flash|ultra|neon|carbon|lite)?\b/gi,
+    /\bgemini[\s-]+(\d{1,2}(?:\.\d{1,2})?)(?:[\s-]*(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon|lite))?(?:\s*(?:\/|\+|&|\band\b)\s*(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon|lite))?\b/gi,
     (m) => {
       hasSpecificGemini = true;
-      if (m[2]) {
-        const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-        return `Gemini ${m[1]} ${suf}`;
-      }
-      return `Gemini ${m[1]}`;
+      const ver = normGeminiVer(m[1]);
+      if (m[3]) found.add(`Gemini ${ver} ${normGeminiTier(m[3])}`);
+      if (m[2]) return `Gemini ${ver} ${normGeminiTier(m[2])}`;
+      return `Gemini ${ver}`;
     }
   );
-  matchAll(/\bgemini[\s-]+(neon|carbon|pro|flash|ultra)\b/gi, (m) => {
-    hasSpecificGemini = true;
-    const suf = m[1][0].toUpperCase() + m[1].slice(1).toLowerCase();
-    return `Gemini ${suf}`;
-  });
+  // Reversed "Gemini Pro 2.5" / "Gemini Flash 2.0"
+  matchAll(
+    /\bgemini[\s-]+(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon)[\s-]+(\d{1,2}(?:\.\d{1,2})?)\b/gi,
+    (m) => {
+      const verNum = Number(m[2]);
+      if (!Number.isFinite(verNum) || verNum < 1 || verNum >= 10) return '';
+      hasSpecificGemini = true;
+      return `Gemini ${normGeminiVer(m[2])} ${normGeminiTier(m[1])}`;
+    }
+  );
+  // Unversioned "Gemini Neon", "Gemini Carbon", "Gemini Pro", "Gemini Flash"
+  // (only if not followed by a version number already captured above)
+  matchAll(
+    /\bgemini[\s-]+(neon|carbon|pro|flash|ultra)(?![\s-]+\d)/gi,
+    (m) => {
+      hasSpecificGemini = true;
+      return `Gemini ${normGeminiTier(m[1])}`;
+    }
+  );
+  // Follow-on Gemini versions in the same note where "Gemini" isn't repeated,
+  // e.g. "Gemini 3 Pro on Google AI studio + 2.5 Flash" or "Gemini 2.5 Pro / 2.5 Flash"
+  if (/\bgemini\b/i.test(text)) {
+    const nonGeminiPrefixRe =
+      /(?:\b(?:glm|chatglm|gpt|claude|deepseek|qwen|grok|llama|gemma|mistral|mixtral|kimi|sakura|openai|sonnet|opus|haiku|o[134]|ver|version|patch|rev|build|win|windows|android|ios|mac|renpy|unity|unreal|python|node|adobe)|(?:\b|^)v)[\s-]*$/i;
+    for (const m of text.matchAll(
+      /\b(\d{1,2}(?:\.\d{1,2})?)[\s-]*(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon)(?:\s*(?:\/|\+|&|\band\b)\s*(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon))?\b/gi
+    )) {
+      const verNum = Number(m[1]);
+      if (!Number.isFinite(verNum) || verNum < 1 || verNum >= 10) continue;
+      const before = text.slice(Math.max(0, m.index - 24), m.index);
+      if (/\bgemini[\s-]*$/i.test(before)) continue; // already matched above
+      if (nonGeminiPrefixRe.test(before)) continue;
+      hasSpecificGemini = true;
+      const ver = normGeminiVer(m[1]);
+      found.add(`Gemini ${ver} ${normGeminiTier(m[2])}`);
+      if (m[3]) found.add(`Gemini ${ver} ${normGeminiTier(m[3])}`);
+    }
+    // Reversed follow-on, e.g. "Gemini Pro 2.5 + Flash 2.0" (require connector so "Gemini 2.5 Pro 3 times" never matches)
+    for (const m of text.matchAll(
+      /(?:\+|\/|&|,|\band\b|\bor\b|\bwith\b)\s*(flash(?:[\s-]*lite)?|pro|ultra|neon|carbon)[\s-]+(\d{1,2}(?:\.\d{1,2})?)\b/gi
+    )) {
+      const verNum = Number(m[2]);
+      if (!Number.isFinite(verNum) || verNum < 1 || verNum >= 10) continue;
+      hasSpecificGemini = true;
+      found.add(`Gemini ${normGeminiVer(m[2])} ${normGeminiTier(m[1])}`);
+    }
+  }
   if (!hasSpecificGemini && /\bgemini\b/i.test(text)) {
     found.add('Gemini');
   }
 
   // --- DeepSeek ---
   let hasSpecificDs = false;
-  matchAll(/\bdeepseek[\s-]*(?:v[\s-]*)?(\d+(?:\.\d+)?|r\d+(?:\.\d+)?)\b/gi, (m) => {
-    hasSpecificDs = true;
-    const v = m[1].toUpperCase();
-    return /^R/.test(v) ? `DeepSeek ${v}` : `DeepSeek ${v}`;
-  });
+  matchAll(
+    /\bdeepseek[\s-]*(?:v[\s-]*)?(\d{1,2}(?:\.\d{1,2})?|r\d{1,2}(?:\.\d{1,2})?)\b/gi,
+    (m) => {
+      hasSpecificDs = true;
+      return `DeepSeek ${m[1].toUpperCase()}`;
+    }
+  );
+  // Follow-on DeepSeek models in the same note, e.g. "DeepSeek V3 and R1" or "DeepSeek R1 + V3.2"
+  if (/\bdeepseek\b/i.test(text)) {
+    matchAll(
+      /(?:\+|\/|&|,|\band\b|\bor\b|\bwith\b)\s*(?:v[\s-]*(\d{1,2}(?:\.\d{1,2})?)|(r\d{1,2}(?:\.\d{1,2})?))\b/gi,
+      (m) => {
+        const ver = (m[1] || m[2] || '').toUpperCase();
+        if (!ver) return '';
+        hasSpecificDs = true;
+        return `DeepSeek ${ver}`;
+      }
+    );
+  }
   if (!hasSpecificDs && /\bdeepseek\b/i.test(text)) {
     found.add('DeepSeek');
   }
 
   // --- Grok ---
   let hasSpecificGrok = false;
-  matchAll(/\bgrok[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => {
+  matchAll(/\bgrok[\s-]*(\d{1,2}(?:\.\d{1,2})?)\b/gi, (m) => {
     hasSpecificGrok = true;
     return `Grok ${m[1]}`;
   });
@@ -202,21 +309,21 @@ function extractModelsFromNotes(rawNotes) {
 
   // --- GLM ---
   let hasSpecificGlm = false;
-  matchAll(/\b(?:chat)?glm[\s-]*(\d+(?:\.\d+)?)(?:[\s-]*(flash|air|plus|pro))?\b/gi, (m) => {
-    hasSpecificGlm = true;
-    if (m[2]) {
-      const suf = m[2][0].toUpperCase() + m[2].slice(1).toLowerCase();
-      return `GLM-${m[1]} ${suf}`;
+  matchAll(
+    /\b(?:chat)?glm[\s-]*(\d{1,2}(?:\.\d{1,2})?)(?:[\s-]*(flash|air|plus|pro))?\b/gi,
+    (m) => {
+      hasSpecificGlm = true;
+      if (m[2]) return `GLM-${m[1]} ${titleCase(m[2])}`;
+      return `GLM-${m[1]}`;
     }
-    return `GLM-${m[1]}`;
-  });
+  );
   if (!hasSpecificGlm && /\b(?:chatglm|glm)\b/i.test(text)) {
     found.add('GLM');
   }
 
   // --- Qwen ---
   let hasSpecificQwen = false;
-  matchAll(/\bqwen[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => {
+  matchAll(/\bqwen[\s-]*(\d{1,2}(?:\.\d{1,2})?)\b/gi, (m) => {
     hasSpecificQwen = true;
     return `Qwen ${m[1]}`;
   });
@@ -225,16 +332,49 @@ function extractModelsFromNotes(rawNotes) {
   }
 
   // --- Gemma / Llama / Mistral / Kimi / MiniMax / SakuraLLM ---
-  matchAll(/\bgemma[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => `Gemma ${m[1]}`);
-  if (![...found].some((x) => x.startsWith('Gemma')) && /\bgemma\b/i.test(text)) found.add('Gemma');
+  // Gemma & Llama: require version or explicit model/LLM context to avoid character/word false positives
+  matchAll(/\bgemma[\s-]*(\d{1,2}(?:\.\d{1,2})?)\b/gi, (m) => `Gemma ${m[1]}`);
+  if (
+    ![...found].some((x) => x.startsWith('Gemma')) &&
+    (/\bgemma[\s-]*(?:\d+b|llm|model|ai|instruct|it)\b/i.test(text) || /\bgoogle[\s-]*gemma\b/i.test(text))
+  ) {
+    found.add('Gemma');
+  }
 
-  matchAll(/\bllama[\s-]*(\d+(?:\.\d+)?)\b/gi, (m) => `Llama ${m[1]}`);
-  if (![...found].some((x) => x.startsWith('Llama')) && /\bllama\b/i.test(text)) found.add('Llama');
+  matchAll(/\bllama[\s-]*(\d{1,2}(?:\.\d{1,2})?)\b/gi, (m) => `Llama ${m[1]}`);
+  if (
+    ![...found].some((x) => x.startsWith('Llama')) &&
+    (/\bllama[\s-]*(?:\d+b|cpp|llm|model|ai|instruct)\b/i.test(text) || /\bmeta[\s-]*llama\b/i.test(text))
+  ) {
+    found.add('Llama');
+  }
 
   if (/\bmistral|mixtral\b/i.test(text)) found.add('Mistral');
-  if (/\bkimi\b/i.test(text)) found.add('Kimi');
+
+  // Kimi (Moonshot AI): require version or explicit AI/LLM context so Japanese word "kimi" never false-matches
+  let hasSpecificKimi = false;
+  matchAll(/\bkimi[\s-]*(k\d{1,2}(?:\.\d{1,2})?)\b/gi, (m) => {
+    hasSpecificKimi = true;
+    return `Kimi ${m[1].toUpperCase()}`;
+  });
+  if (
+    !hasSpecificKimi &&
+    (/\bkimi[\s-]*(?:ai|llm|instruct|thinking|chat|moonshot)\b/i.test(text) ||
+      /\bmoonshot[\s-]*kimi\b/i.test(text))
+  ) {
+    found.add('Kimi');
+  }
+
   if (/\bminimax\b/i.test(text)) found.add('MiniMax');
-  if (/\bsakura(?:llm)?\b/i.test(text)) found.add('SakuraLLM');
+
+  // SakuraLLM: require explicit "SakuraLLM" or parameter/version suffix (e.g. Sakura-14B, Sakura-1.0)
+  // so Japanese word/name "Sakura" (Sakura no Uta, Sakura Musubi, etc.) never false-matches
+  if (
+    /\bsakura[\s-]?llm\b/i.test(text) ||
+    /\bsakura[\s-]*(?:0\.\d+|1\.\d+|v\d+(?:\.\d+)?|7b|13b|14b|32b|72b)\b/i.test(text)
+  ) {
+    found.add('SakuraLLM');
+  }
 
   // --- Classic MT engines ---
   if (/\bdeepl\b/i.test(text)) found.add('DeepL');
@@ -244,7 +384,7 @@ function extractModelsFromNotes(rawNotes) {
   if (/\byandex(?:\s*translate)?\b/i.test(text)) found.add('Yandex Translate');
   if (/\btranslation engine generation\s*v\b/i.test(text)) found.add('Translation Engine Gen V');
 
-  return Array.from(found).slice(0, 6);
+  return Array.from(found).slice(0, 8);
 }
 
 function unescapePg(val) {
