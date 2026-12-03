@@ -114,14 +114,14 @@
   }
 
   function formatIntDate(n) {
-    if (!n || n <= 0) return 'TBA';
+    if (!n || n <= 0 || n >= 99990000) return 'TBA';
     const s = String(n);
     if (s.length !== 8) return s;
     const y = s.slice(0, 4);
     const m = s.slice(4, 6);
     const d = s.slice(6, 8);
-    if (m === '00') return y;
-    if (d === '00') return `${y}-${m}`;
+    if (m === '00' || m === '99') return y;
+    if (d === '00' || d === '99') return `${y}-${m}`;
     return `${y}-${m}-${d}`;
   }
 
@@ -129,7 +129,7 @@
     if (!imgId || !/^cv\d+$/.test(imgId)) return '';
     const num = Number(imgId.slice(2));
     const dir = String(num % 100).padStart(2, '0');
-    return `https://t.vndb.org/cv.t/${dir}/${num}.jpg`;
+    return `https://t.vndb.org/cv/${dir}/${num}.jpg`;
   }
 
   function langName(code) {
