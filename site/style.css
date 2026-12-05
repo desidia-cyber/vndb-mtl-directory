@@ -546,12 +546,19 @@ select:focus,
   font-size: 13px;
 }
 
-/* On/off filter chips under the dropdowns */
+/* On/off filter chips: a 2-3 column cell at the end of the filter grid, sitting on the
+   dropdowns' baseline so they fill the empty space next to the last row of filters */
 .quick-toggles {
+  grid-column: span 2;
+  align-self: end;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 10px;
+}
+@media (min-width: 620px) {
+  .quick-toggles {
+    grid-column: span 3;
+  }
 }
 
 .toggle-chip {
