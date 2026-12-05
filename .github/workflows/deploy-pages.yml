@@ -35,6 +35,9 @@ jobs:
       - name: Build catalog & MTL index from daily VNDB dump
         run: node scripts/build-site-data.mjs --out-dir site/data
 
+      - name: Optimize site for slow connections (minify, inline CSS, stamp service worker)
+        run: node scripts/optimize-site.mjs --site-dir site
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

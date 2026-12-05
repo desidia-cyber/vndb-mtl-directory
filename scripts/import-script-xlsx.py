@@ -22,6 +22,10 @@ The importer auto-detects columns by header name on each sheet:
   Notes           : "Notes"
 Sheets without both a Japanese and an English column (Index, ReadMe, ...) are skipped.
 Each sheet becomes a chapter, and each file/script inside it becomes a selectable section.
+Sections are written in ~96 KB chunk files so the reader only downloads the scene being read.
+
+Re-chunk an existing import (e.g. after changing the chunk size) without the workbook:
+  python scripts/import-script-xlsx.py --id murder-mystery-paradox --from-json
 """
 
 import argparse
@@ -198,26 +202,41 @@ def convert(path, script_id):
     return chapters
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('workbook')
-    ap.add_argument('--vid', required=True, help='VNDB VN id, e.g. v44202')
-    ap.add_argument('--id', required=True, help='URL slug for this script, e.g. murder-mystery-paradox')
-    ap.add_argument('--title', help='Display title (defaults to the VN title from the catalog)')
-    ap.add_argument('--release', action='append', default=[], help='VNDB release id(s) the English text comes from')
-    ap.add_argument('--note', default='', help='Short note shown in the reader header')
-    args = ap.parse_args()
+# Sections are grouped into chunk files of roughly this many bytes, so opening a scene
+# downloads tens of kilobytes instead of a whole chapter (some chapters are several MB).
+CHUNK_TARGET_BYTES = 96 * 1024
 
-    if not re.match(r'^v\d+$', args.vid):
-        sys.exit('--vid must look like v12345')
-    if not re.match(r'^[a-z0-9][a-z0-9-]*$', args.id):
-        sys.exit('--id must be a lowercase slug (a-z, 0-9, -)')
 
-    chapters = convert(args.workbook, args.id)
-    if not chapters:
-        sys.exit('No sheet with both a Japanese and an English column was found.')
+def dump_compact(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(',', ':'))
 
-    out_dir = os.path.join(OUT_ROOT, args.id)
+
+def load_from_json(script_dir):
+    """Rebuild the chapter list from a previously generated site/scripts/<id>/ folder."""
+    with open(os.path.join(script_dir, 'meta.json'), encoding='utf-8') as fh:
+        meta = json.load(fh)
+    files = {}
+
+    def load(rel):
+        if rel not in files:
+            with open(os.path.join(OUT_ROOT, rel), encoding='utf-8') as fh:
+                files[rel] = json.load(fh)
+        return files[rel]
+
+    chapters = []
+    for ch in meta['chapters']:
+        sections = []
+        for si, sec in enumerate(ch['sections']):
+            if sec.get('f'):
+                sections.append(load(sec['f'])['sections'][sec['o']])
+            else:
+                sections.append(load(ch['file'])['sections'][si])
+        chapters.append({'name': ch['name'], 'sections': sections})
+    return chapters
+
+
+def write_script(script_id, chapters):
+    out_dir = os.path.join(OUT_ROOT, script_id)
     os.makedirs(out_dir, exist_ok=True)
     for f in os.listdir(out_dir):
         if f.endswith('.json'):
@@ -225,48 +244,94 @@ def main():
 
     chapter_meta = []
     total = 0
-    for i, ch in enumerate(chapters):
-        fname = f'c{i + 1:02d}.json'
-        with open(os.path.join(out_dir, fname), 'w', encoding='utf-8') as fh:
-            json.dump({'sections': ch['sections']}, fh, ensure_ascii=False, separators=(',', ':'))
-        count = sum(1 for s in ch['sections'] for l in s['lines'] if l[0] != 'h')
+    files_written = 0
+    for ci, ch in enumerate(chapters):
+        chunks, cur, cur_size = [], [], 0
+        for sec in ch['sections']:
+            size = len(dump_compact(sec).encode('utf-8'))
+            if cur and cur_size + size > CHUNK_TARGET_BYTES:
+                chunks.append(cur)
+                cur, cur_size = [], 0
+            cur.append(sec)
+            cur_size += size
+        if cur:
+            chunks.append(cur)
+
+        sec_meta = []
+        for ki, chunk in enumerate(chunks):
+            rel = f'{script_id}/c{ci + 1:02d}-{ki + 1:02d}.json'
+            with open(os.path.join(OUT_ROOT, rel), 'w', encoding='utf-8') as fh:
+                fh.write(dump_compact({'sections': chunk}))
+            files_written += 1
+            for oi, sec in enumerate(chunk):
+                sec_meta.append({'name': sec['name'], 'lines': sum(1 for l in sec['lines'] if l[0] != 'h'), 'f': rel, 'o': oi})
+
+        count = sum(s['lines'] for s in sec_meta)
         total += count
-        chapter_meta.append({
-            'name': ch['name'],
-            'file': f'{args.id}/{fname}',
-            'lines': count,
-            'sections': [
-                {'name': s['name'], 'lines': sum(1 for l in s['lines'] if l[0] != 'h')} for s in ch['sections']
-            ],
-        })
+        chapter_meta.append({'name': ch['name'], 'lines': count, 'sections': sec_meta})
 
     # Per-script chapter/section outline (loaded only when the reader opens)
     with open(os.path.join(out_dir, 'meta.json'), 'w', encoding='utf-8') as fh:
-        json.dump({'chapters': chapter_meta}, fh, ensure_ascii=False, separators=(',', ':'))
+        fh.write(dump_compact({'chapters': chapter_meta}))
+    return total, len(chapter_meta), files_written, out_dir
 
-    # Small global index (loaded with the directory so cards can show a "Script" button)
+
+def update_index(entry):
+    """Small global index (loaded with the directory so cards can show a "Script" button)."""
     index_path = os.path.join(OUT_ROOT, 'index.json')
     index = {'scripts': []}
     if os.path.exists(index_path):
         with open(index_path, encoding='utf-8') as fh:
             index = json.load(fh)
-    entry = {
-        'id': args.id,
-        'vid': args.vid,
-        'title': args.title or '',
-        'releases': args.release,
-        'note': args.note,
-        'lines': total,
-        'chapters': len(chapter_meta),
-    }
-    index['scripts'] = [s for s in index.get('scripts', []) if s.get('id') != args.id] + [entry]
+    old = next((s for s in index.get('scripts', []) if s.get('id') == entry['id']), {})
+    merged = {**old, **{k: v for k, v in entry.items() if v is not None}}
+    index['scripts'] = [s for s in index.get('scripts', []) if s.get('id') != entry['id']] + [merged]
     index['scripts'].sort(key=lambda s: (s.get('title') or s['id']).lower())
     with open(index_path, 'w', encoding='utf-8') as fh:
         json.dump(index, fh, ensure_ascii=False, indent=1)
         fh.write('\n')
 
-    print(f'{args.id}: {len(chapters)} chapters, '
-          f'{sum(len(c["sections"]) for c in chapters)} sections, {total} lines -> {out_dir}')
+
+def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        sys.stdout.reconfigure(encoding='utf-8')
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('workbook', nargs='?', help='Workbook to import (omit with --from-json)')
+    ap.add_argument('--vid', help='VNDB VN id, e.g. v44202')
+    ap.add_argument('--id', required=True, help='URL slug for this script, e.g. murder-mystery-paradox')
+    ap.add_argument('--title', help='Display title (defaults to the VN title from the catalog)')
+    ap.add_argument('--release', action='append', default=None, help='VNDB release id(s) the English text comes from')
+    ap.add_argument('--note', default=None, help='Short note shown in the reader header')
+    ap.add_argument('--from-json', action='store_true',
+                    help='Re-chunk an already imported script from site/scripts/<id>/ (no workbook needed)')
+    args = ap.parse_args()
+
+    if not re.match(r'^[a-z0-9][a-z0-9-]*$', args.id):
+        sys.exit('--id must be a lowercase slug (a-z, 0-9, -)')
+
+    if args.from_json:
+        chapters = load_from_json(os.path.join(OUT_ROOT, args.id))
+    else:
+        if not args.workbook:
+            sys.exit('A workbook path is required (or use --from-json).')
+        if not args.vid or not re.match(r'^v\d+$', args.vid):
+            sys.exit('--vid must look like v12345')
+        chapters = convert(args.workbook, args.id)
+    if not chapters:
+        sys.exit('No sheet with both a Japanese and an English column was found.')
+
+    total, n_chapters, n_files, out_dir = write_script(args.id, chapters)
+    update_index({
+        'id': args.id,
+        'vid': args.vid,
+        'title': args.title if args.title is not None else (None if args.from_json else ''),
+        'releases': args.release if args.release is not None else (None if args.from_json else []),
+        'note': args.note if args.note is not None else (None if args.from_json else ''),
+        'lines': total,
+        'chapters': n_chapters,
+    })
+    print(f'{args.id}: {n_chapters} chapters, '
+          f'{sum(len(c["sections"]) for c in chapters)} sections, {total} lines, {n_files} files -> {out_dir}')
 
 
 if __name__ == '__main__':
