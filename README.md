@@ -23,7 +23,8 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
 - **Instant search**: Search by English/romanized title, original title (Japanese/Chinese/etc.), aliases, VN ID (`v1278`), or MTL release name.
 - **Language selector**: Defaults to English (`en`), with every MTL language on VNDB and live VN counts.
 - **MTL-Only filter**: Isolate VNs whose *only* translation in that language is MTL (no complete human translation exists yet; partial human TLs don't count, since they may never be finished).
-- **Rich filters**: Release type (Complete / Patch / Full / Unofficial / Official MTL), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
+- **Released only by default**: Announced MTL releases with a future or TBA date are hidden, so they don't crowd the top of the list. Turn off **Already released only** to see them.
+- **Rich filters**: Release type (whole game translated / patch / ready-to-play game / fan-made / official), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
 - **Grid & Table views**, **NSFW cover blur** (on by default, click any cover to reveal), and **shareable URL filters**.
 - **Fast on slow connections (even 2G)**: the first page of results comes from a ~13 KB snapshot (`data/first.json`) and shows in a few seconds, while the full catalog streams in behind it with a progress readout. Covers use VNDB's 256px thumbnails, tag descriptions load last, and a service worker makes repeat visits instant and lets the site work offline.
 
@@ -56,7 +57,7 @@ npx serve site
 
 ## Adding a JP ⇄ EN Script (side-by-side reader)
 
-VNs with a script get a **JP ⇄ EN script** button on their card, and the **Translation → Has JP ⇄ EN script** filter lists them all.
+VNs with a script get a **JP ⇄ EN script** button on their card, and the **Has JP ⇄ EN script** toggle under the filters lists them all.
 The reader shows Japanese and English line by line, with chapter and scene navigation, search within a scene or across the whole script, and links to individual lines.
 
 To add a script, export it as an `.xlsx` workbook with one sheet per chapter. Each sheet needs a `Japanese` column and an `English…` column. These columns are optional: `Speaker (JP)` / `Speaker (EN)` / `Speaker tag`, `File` / `Script` (scene), `Section`, `Kind`, `Notes`. Then run:

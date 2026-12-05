@@ -1119,7 +1119,7 @@ async function main() {
 }
 
 /**
- * First-page snapshot for the default view (English, newest MTL first, no filters).
+ * First-page snapshot for the default view (English, newest released MTL first, no filters).
  * It mirrors the app's default sort exactly: max English MTL release date desc, then
  * Bayesian rating desc, then votes desc, with ties kept in catalog order (stable sort).
  * The VNs keep their catalog order so the app's own stable sort gives the identical page.
@@ -1127,12 +1127,15 @@ async function main() {
 const FIRST_PAGE_SIZE = 48;
 function buildFirstPage(catalog, usedTags, catalogBytes) {
   const lang = 'en';
+  // The default view hides upcoming releases (TBA = 0, or dated after today), like the app does
+  const now = new Date();
+  const today = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
   const ranked = [];
   catalog.vns.forEach((vn, idx) => {
     const e = vn.mtl && vn.mtl[lang];
-    const rels = (e && e.r) || [];
+    const rels = ((e && e.r) || []).filter((r) => r[5] && r[5] <= today);
     if (!rels.length) return;
-    const d = rels.reduce((mx, r) => ((r[5] || 0) > mx ? r[5] || 0 : mx), 0);
+    const d = rels.reduce((mx, r) => (r[5] > mx ? r[5] : mx), 0);
     ranked.push({ vn, idx, d });
   });
   ranked.sort((a, b) => b.d - a.d || b.vn.r - a.vn.r || b.vn.vc - a.vn.vc || a.idx - b.idx);

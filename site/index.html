@@ -139,19 +139,24 @@
             <option value="all">All MTL VNs</option>
             <option value="mtl-only">MTL-Only (No human TL)</option>
             <option value="has-human">Also has Human TL</option>
-            <option value="has-script">Has JP ⇄ EN script</option>
           </select>
         </label>
 
         <label class="filter-group">
           <span>Release Type</span>
-          <select id="f-reltype" class="tg-select">
+          <select id="f-reltype" class="tg-select" title="Filter by how much of the game is translated, how it's distributed, and who made it">
             <option value="any">Any MTL release</option>
-            <option value="complete">Complete only</option>
-            <option value="patch">Patch only</option>
-            <option value="full">Full release only</option>
-            <option value="unofficial">Unofficial only</option>
-            <option value="official">Official MTL only</option>
+            <optgroup label="How much is translated">
+              <option value="complete">Whole game translated</option>
+            </optgroup>
+            <optgroup label="How you get it">
+              <option value="patch">Patch (apply to your own copy)</option>
+              <option value="full">Ready-to-play game (no patching)</option>
+            </optgroup>
+            <optgroup label="Who made it">
+              <option value="unofficial">Fan-made translation</option>
+              <option value="official">Official, by the publisher</option>
+            </optgroup>
           </select>
         </label>
 
@@ -197,6 +202,17 @@
             <option value="300">300+</option>
           </select>
         </label>
+      </div>
+
+      <div class="quick-toggles">
+        <button type="button" id="f-released" class="toggle-chip" aria-pressed="true" title="Hide MTL releases that are announced but not out yet (future or unknown release date)">
+          <svg class="chip-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"></path></svg>
+          <span>Already released only</span>
+        </button>
+        <button type="button" id="f-script" class="toggle-chip" aria-pressed="false" title="Only show VNs with a Japanese/English script you can read side by side">
+          <svg class="chip-check" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"></path></svg>
+          <span>Has JP ⇄ EN script</span>
+        </button>
       </div>
 
       <div class="tags-row">

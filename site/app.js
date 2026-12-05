@@ -93,6 +93,8 @@
     minYear: 0,
     scope: 'all',
     reltype: 'any',
+    releasedOnly: true,
+    hasScript: false,
     length: 'any',
     platform: 'any',
     minRating: 0,
@@ -126,6 +128,8 @@
     sort: document.getElementById('f-sort'),
     scope: document.getElementById('f-scope'),
     reltype: document.getElementById('f-reltype'),
+    released: document.getElementById('f-released'),
+    hasScript: document.getElementById('f-script'),
     length: document.getElementById('f-length'),
     platform: document.getElementById('f-platform'),
     minRating: document.getElementById('f-minrating'),
@@ -316,6 +320,7 @@
   function resetViewState() {
     Object.assign(state, {
       q: '', lang: 'en', model: 'any', minYear: 0, scope: 'all', reltype: 'any',
+      releasedOnly: true, hasScript: false,
       length: 'any', platform: 'any', minRating: 0, minVotes: 0, sort: 'mtl_date',
       view: 'grid', includeTags: [], excludeTags: [], tagMode: 'and', tagSpoil: 0,
       tagInherit: true, page: 1,
@@ -329,6 +334,13 @@
     if (p.has('model')) state.model = p.get('model') || 'any';
     if (p.has('year')) state.minYear = Number(p.get('year')) || 0;
     if (p.has('scope')) state.scope = p.get('scope') || 'all';
+    // Old links used scope=has-script before it became its own toggle
+    if (state.scope === 'has-script') {
+      state.scope = 'all';
+      state.hasScript = true;
+    }
+    if (p.get('script') === '1') state.hasScript = true;
+    if (p.get('upcoming') === '1') state.releasedOnly = false;
     if (p.has('rel')) state.reltype = p.get('rel') || 'any';
     if (p.has('len')) state.length = p.get('len') || 'any';
     if (p.has('plat')) state.platform = p.get('plat') || 'any';
@@ -353,6 +365,8 @@
     if (state.minYear > 0) p.set('year', String(state.minYear));
     if (state.scope !== 'all') p.set('scope', state.scope);
     if (state.reltype !== 'any') p.set('rel', state.reltype);
+    if (state.hasScript) p.set('script', '1');
+    if (!state.releasedOnly) p.set('upcoming', '1');
     if (state.length !== 'any') p.set('len', state.length);
     if (state.platform !== 'any') p.set('plat', state.platform);
     if (state.minRating > 0) p.set('mr', String(state.minRating));
@@ -381,6 +395,8 @@
     el.sort.value = state.sort;
     el.scope.value = state.scope;
     el.reltype.value = state.reltype;
+    el.released.setAttribute('aria-pressed', String(state.releasedOnly));
+    el.hasScript.setAttribute('aria-pressed', String(state.hasScript));
     el.length.value = state.length;
     el.platform.value = state.platform;
     el.minRating.value = String(state.minRating);
@@ -458,6 +474,14 @@
     if (reltype === 'unofficial') return !rel.official;
     if (reltype === 'official') return rel.official;
     return true;
+  }
+
+  // Release dates are YYYYMMDD ints; unknown parts are 99 (20269999 = "sometime in 2026"),
+  // so a plain comparison treats a partial date as released only once its whole period is over.
+  // 0 = TBA. Recomputed per filter pass so a tab left open overnight stays correct.
+  function todayInt() {
+    const d = new Date();
+    return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
   }
 
   function tagTip(meta) {
@@ -683,6 +707,8 @@
         state.minYear === 0 &&
         state.scope === 'all' &&
         state.reltype === 'any' &&
+        state.releasedOnly &&
+        !state.hasScript &&
         state.length === 'any' &&
         state.platform === 'any' &&
         state.minRating === 0 &&
@@ -717,6 +743,8 @@
       state.minYear > 0 ||
       state.scope !== 'all' ||
       state.reltype !== 'any' ||
+      !state.releasedOnly ||
+      state.hasScript ||
       state.length !== 'any' ||
       state.platform !== 'any' ||
       state.minRating > 0 ||
@@ -750,6 +778,7 @@
     const maxSpoil = state.tagSpoil;
     const matchAny = state.tagMode === 'or';
 
+    const today = todayInt();
     const out = [];
     for (const vn of state.vns) {
       const mtl = getMtlEntry(vn, state.lang);
@@ -758,6 +787,7 @@
       // Filter releases by reltype, year cutoff, and model filter together
       const matchingRels = mtl.r.filter((rel) => {
         if (!releaseMatchesType(rel, state.reltype)) return false;
+        if (state.releasedOnly && (!rel.date || rel.date > today)) return false;
         if (state.minYear > 0 && releaseYear(rel.date) < state.minYear) return false;
         if (!releaseMatchesModel(rel, state.model)) return false;
         return true;
@@ -768,9 +798,8 @@
         if (vn.hl && vn.hl.includes(state.lang)) continue;
       } else if (state.scope === 'has-human' && state.lang !== 'all') {
         if (!vn.hl || !vn.hl.includes(state.lang)) continue;
-      } else if (state.scope === 'has-script') {
-        if (!state.scriptsByVid.has(vn.id)) continue;
       }
+      if (state.hasScript && !state.scriptsByVid.has(vn.id)) continue;
 
       if (state.length !== 'any' && String(vn.len) !== state.length) continue;
       if (state.platform !== 'any' && (!vn.pl || !vn.pl.includes(state.platform))) continue;
@@ -2393,6 +2422,16 @@
     bindSelect(el.tagMode, 'tagMode');
     bindSelect(el.tagSpoil, 'tagSpoil', true);
 
+    const bindToggle = (node, key) => {
+      node.addEventListener('click', () => {
+        state[key] = !state[key];
+        node.setAttribute('aria-pressed', String(state[key]));
+        applyFilters(true);
+      });
+    };
+    bindToggle(el.released, 'releasedOnly');
+    bindToggle(el.hasScript, 'hasScript');
+
     el.tagInherit.addEventListener('change', () => {
       state.tagInherit = el.tagInherit.checked;
       applyFilters(true);
@@ -2465,6 +2504,8 @@
       state.minYear = 0;
       state.scope = 'all';
       state.reltype = 'any';
+      state.releasedOnly = true;
+      state.hasScript = false;
       state.length = 'any';
       state.platform = 'any';
       state.minRating = 0;
