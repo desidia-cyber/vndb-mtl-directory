@@ -788,7 +788,10 @@ async function main() {
         // Dump stores 0..200 smallint; normalize to 0..2 with 2 decimals
         if (sx > 2) sx = Math.round(sx) / 100;
         if (vl > 2) vl = Math.round(vl) / 100;
-        imgFlags.set(id, { sx: Number(sx.toFixed(2)), vl: Number(vl.toFixed(2)) });
+        // VNDB only makes a cv.t thumbnail when the image exceeds the 256x400 thumbnail box
+        const w = toNum(iCol.width !== undefined ? cols[iCol.width] : '', 9999);
+        const h = toNum(iCol.height !== undefined ? cols[iCol.height] : '', 9999);
+        imgFlags.set(id, { sx: Number(sx.toFixed(2)), vl: Number(vl.toFixed(2)), nt: w <= 256 && h <= 400 });
       });
       for (const vn of vnCore.values()) {
         if (!vn.img) continue;
@@ -796,6 +799,7 @@ async function main() {
         if (f) {
           vn.sx = f.sx;
           vn.vl = f.vl;
+          if (f.nt) vn.nt = 1;
         }
       }
     }
@@ -1029,14 +1033,18 @@ async function main() {
       if (core.img) vnRecord.img = core.img;
       if (core.sx > 0) vnRecord.sx = core.sx;
       if (core.vl > 0) vnRecord.vl = core.vl;
+      if (core.nt) vnRecord.nt = 1; // cover has no thumbnail; use the full-size image
 
       vnsOut.push(vnRecord);
     }
 
     // Build full searchable tag taxonomy for tags.json
     // Tuple: [name, cat, parents[], aliases, desc, applicable(0 if meta-only)]
+    // Descriptions go to a separate tag-desc.json (loaded lazily) to keep tags.json small.
+    const tagDescs = {};
     for (const [tid, t] of allTags.entries()) {
-      const tuple = [t.name, t.cat, t.parents, t.aliases, t.desc];
+      if (t.desc) tagDescs[tid] = t.desc;
+      const tuple = [t.name, t.cat, t.parents, t.aliases, ''];
       if (!t.applicable) tuple.push(0);
       else {
         while (tuple.length > 3 && tuple[tuple.length - 1] === '') tuple.pop();
@@ -1073,7 +1081,15 @@ async function main() {
       },
       vns: vnsOut,
     };
-    fs.writeFileSync(catalogPath, JSON.stringify(catalogPayload));
+    const catalogJson = JSON.stringify(catalogPayload);
+    fs.writeFileSync(catalogPath, catalogJson);
+
+    fs.writeFileSync(path.join(outDir, 'tag-desc.json'), JSON.stringify({ updatedAt, descs: tagDescs }));
+
+    // Small first-page snapshot so the default view renders before the full catalog arrives
+    const firstPayload = buildFirstPage(catalogPayload, usedTags, Buffer.byteLength(catalogJson));
+    fs.writeFileSync(path.join(outDir, 'first.json'), JSON.stringify(firstPayload));
+    console.log(`Wrote first.json (${firstPayload.vns.length} VNs, ${(Buffer.byteLength(JSON.stringify(firstPayload)) / 1024).toFixed(1)} KB)`);
 
     const indexPath = path.join(outDir, 'mtl-index.json');
     const indexPayload = {
@@ -1099,6 +1115,56 @@ async function main() {
       fs.rmSync(workDir, { recursive: true, force: true });
     }
   }
+}
+
+/**
+ * First-page snapshot for the default view (English, newest MTL first, no filters).
+ * It mirrors the app's default sort exactly: max English MTL release date desc, then
+ * Bayesian rating desc, then votes desc, with ties kept in catalog order (stable sort).
+ * The VNs keep their catalog order so the app's own stable sort gives the identical page.
+ */
+const FIRST_PAGE_SIZE = 48;
+function buildFirstPage(catalog, usedTags, catalogBytes) {
+  const lang = 'en';
+  const ranked = [];
+  catalog.vns.forEach((vn, idx) => {
+    const e = vn.mtl && vn.mtl[lang];
+    const rels = (e && e.r) || [];
+    if (!rels.length) return;
+    const d = rels.reduce((mx, r) => ((r[5] || 0) > mx ? r[5] || 0 : mx), 0);
+    ranked.push({ vn, idx, d });
+  });
+  ranked.sort((a, b) => b.d - a.d || b.vn.r - a.vn.r || b.vn.vc - a.vn.vc || a.idx - b.idx);
+  const top = ranked.slice(0, FIRST_PAGE_SIZE).sort((a, b) => a.idx - b.idx);
+
+  const tags = {};
+  for (const { vn } of top) {
+    for (const tid of (vn.tg || []).slice(0, 7)) {
+      if (usedTags[tid] && !tags[tid]) {
+        tags[tid] = usedTags[tid]; // descriptions arrive later via tag-desc.json
+      }
+    }
+  }
+
+  const platCounts = {};
+  for (const vn of catalog.vns) for (const pl of vn.pl || []) platCounts[pl] = (platCounts[pl] || 0) + 1;
+
+  return {
+    updatedAt: catalog.updatedAt,
+    lang,
+    pageSize: FIRST_PAGE_SIZE,
+    total: ranked.length,
+    totalVns: catalog.vns.length,
+    catalogBytes,
+    stats: catalog.stats,
+    platCounts,
+    tags,
+    // Only what a result card needs: the first 7 tags are shown, filtering waits for the full catalog
+    vns: top.map(({ vn }) => {
+      const { tg1, tg2, ...rest } = vn;
+      return { ...rest, tg: (vn.tg || []).slice(0, 7) };
+    }),
+  };
 }
 
 main().catch((err) => {

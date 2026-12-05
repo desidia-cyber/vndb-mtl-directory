@@ -71,6 +71,8 @@
 
   const state = {
     catalog: null,
+    preview: null, // { lang, total, pct } while only data/first.json is loaded
+    tagDescs: null, // id -> description, from data/tag-desc.json (loaded after the catalog)
     vns: [],
     tags: {},
     tagList: [],
@@ -274,11 +276,21 @@
     return `${y}-${m}-${d}`;
   }
 
-  function coverUrl(imgId) {
+  // cv.t = VNDB's 256px thumbnail (~40 KB vs ~180 KB full size); covers are shown at most ~92px wide.
+  // VNDB only makes a thumbnail for images larger than 256x400 (vn.nt marks the rest).
+  function coverUrl(imgId, noThumb = false) {
     if (!imgId || !/^cv\d+$/.test(imgId)) return '';
     const num = Number(imgId.slice(2));
     const dir = String(num % 100).padStart(2, '0');
-    return `https://t.vndb.org/cv/${dir}/${num}.jpg`;
+    return `https://t.vndb.org/${noThumb ? 'cv' : 'cv.t'}/${dir}/${num}.jpg`;
+  }
+
+  // Safety net: if a thumbnail is missing, fall back to the full-size cover once
+  function coverFallback(event) {
+    const img = event.target;
+    if (img && img.tagName === 'IMG' && img.src.includes('t.vndb.org/cv.t/')) {
+      img.src = img.src.replace('/cv.t/', '/cv/');
+    }
   }
 
   function langName(code) {
@@ -423,6 +435,12 @@
     return true;
   }
 
+  function tagTip(meta) {
+    return meta.desc
+      ? `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — ${meta.desc}\nClick to include · Shift+Click to exclude`
+      : `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — Click to include · Shift+Click to exclude`;
+  }
+
   function buildTagTaxonomy(rawTags) {
     state.tags = rawTags || {};
     state.tagMeta = new Map();
@@ -436,7 +454,7 @@
       const cat = tuple[1] || 'cont';
       const parents = Array.isArray(tuple[2]) ? tuple[2] : [];
       const aliases = typeof tuple[3] === 'string' ? tuple[3] : '';
-      const desc = typeof tuple[4] === 'string' ? tuple[4] : '';
+      const desc = (typeof tuple[4] === 'string' && tuple[4]) || (state.tagDescs && state.tagDescs[id]) || '';
       const applicable = tuple[5] !== 0;
 
       state.tagMeta.set(id, {
@@ -628,8 +646,74 @@
     if (state.tbOpen) renderTagBrowser();
   }
 
+  // While only the first-page snapshot is loaded, it can answer exactly one question:
+  // page 1 of the default view. Anything else waits for the full catalog.
+  function previewCovers() {
+    const pv = state.preview;
+    return Boolean(
+      pv &&
+        state.lang === pv.lang &&
+        !state.q &&
+        state.model === 'any' &&
+        state.minYear === 0 &&
+        state.scope === 'all' &&
+        state.reltype === 'any' &&
+        state.length === 'any' &&
+        state.platform === 'any' &&
+        state.minRating === 0 &&
+        state.minVotes === 0 &&
+        state.sort === 'mtl_date' &&
+        state.includeTags.length === 0 &&
+        state.excludeTags.length === 0
+    );
+  }
+
+  function previewWaitText() {
+    const pct = state.preview ? state.preview.pct : 0;
+    return pct > 0
+      ? `${pct}% downloaded — your results appear as soon as it finishes.`
+      : 'Your results appear as soon as it finishes.';
+  }
+
+  function renderPreviewWait() {
+    const langLabel = state.lang === 'all' ? 'all languages' : langName(state.lang);
+    el.summaryTop.textContent = `Loading the full catalog (${langLabel})…`;
+    el.summaryBottom.textContent = '';
+    el.pagTop.innerHTML = '';
+    el.pagBottom.innerHTML = '';
+    el.container.className = 'results-grid';
+    el.container.innerHTML = `<div class="empty-state"><h3>Loading the full catalog…</h3><p id="preview-wait">${esc(previewWaitText())}</p></div>`;
+  }
+
+  function updateResetBtn() {
+    const hasActiveFilter =
+      Boolean(state.q) ||
+      state.model !== 'any' ||
+      state.minYear > 0 ||
+      state.scope !== 'all' ||
+      state.reltype !== 'any' ||
+      state.length !== 'any' ||
+      state.platform !== 'any' ||
+      state.minRating > 0 ||
+      state.minVotes > 0 ||
+      state.includeTags.length > 0 ||
+      state.excludeTags.length > 0 ||
+      state.tagMode !== 'and' ||
+      state.tagSpoil > 0 ||
+      !state.tagInherit;
+    el.resetBtn.classList.toggle('hidden', !hasActiveFilter);
+  }
+
   function applyFilters(resetPage = true) {
     if (resetPage) state.page = 1;
+    if (state.preview && !previewCovers()) {
+      state.filtered = [];
+      updateResetBtn();
+      if (el.tbDone) el.tbDone.textContent = 'Show matching VNs';
+      writeUrlState();
+      renderPreviewWait();
+      return;
+    }
     const tokens = state.q
       .trim()
       .toLowerCase()
@@ -736,23 +820,7 @@
     });
 
     state.filtered = out;
-
-    const hasActiveFilter =
-      Boolean(state.q) ||
-      state.model !== 'any' ||
-      state.minYear > 0 ||
-      state.scope !== 'all' ||
-      state.reltype !== 'any' ||
-      state.length !== 'any' ||
-      state.platform !== 'any' ||
-      state.minRating > 0 ||
-      state.minVotes > 0 ||
-      state.includeTags.length > 0 ||
-      state.excludeTags.length > 0 ||
-      state.tagMode !== 'and' ||
-      state.tagSpoil > 0 ||
-      !state.tagInherit;
-    el.resetBtn.classList.toggle('hidden', !hasActiveFilter);
+    updateResetBtn();
 
     if (el.tbDone) {
       el.tbDone.textContent = `Show ${out.length.toLocaleString()} matching VN${out.length === 1 ? '' : 's'}`;
@@ -803,7 +871,12 @@
   }
 
   function renderResults() {
-    const total = state.filtered.length;
+    if (state.preview && (state.page > 1 || !previewCovers())) {
+      renderPreviewWait();
+      return;
+    }
+    // Preview: the snapshot holds page 1, but the summary and pager show the real total
+    const total = state.preview ? state.preview.total : state.filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     if (state.page > totalPages) state.page = totalPages;
 
@@ -838,7 +911,7 @@
     el.container.className = 'results-grid';
     el.container.innerHTML = slice
       .map(({ vn, mtl }) => {
-        const imgSrc = coverUrl(vn.img);
+        const imgSrc = coverUrl(vn.img, vn.nt);
         const isNsfw = (vn.sx || 0) >= 1.0 || (vn.vl || 0) >= 1.0;
         const shouldBlur = state.blurNsfw && isNsfw;
         const hasHumanInLang = state.lang !== 'all' && vn.hl && vn.hl.includes(state.lang);
@@ -870,10 +943,7 @@
           .map((tid) => {
             const meta = state.tagMeta.get(tid);
             if (!meta) return '';
-            const tip = meta.desc
-              ? `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — ${meta.desc}\nClick to include · Shift+Click to exclude`
-              : `${meta.name} (${CAT_LABELS[meta.cat] || meta.cat}) — Click to include · Shift+Click to exclude`;
-            return `<button type="button" class="vn-tag-btn" data-tag="${esc(tid)}" title="${esc(tip)}">${esc(meta.name)}</button>`;
+            return `<button type="button" class="vn-tag-btn" data-tag="${esc(tid)}" title="${esc(tagTip(meta))}">${esc(meta.name)}</button>`;
           })
           .join('');
 
@@ -928,7 +998,7 @@
               <div class="vn-cover-wrap ${shouldBlur ? 'blurred' : ''}" data-blur="${shouldBlur ? '1' : '0'}">
                 ${
                   imgSrc
-                    ? `<img class="vn-cover" src="${esc(imgSrc)}" alt="" loading="lazy" referrerpolicy="no-referrer" />`
+                    ? `<img class="vn-cover" src="${esc(imgSrc)}" alt="" loading="lazy" decoding="async" width="92" height="128" referrerpolicy="no-referrer" />`
                     : `<div class="vn-cover-placeholder">No Cover</div>`
                 }
                 ${shouldBlur ? `<div class="nsfw-badge">NSFW<br/>Click</div>` : ''}
@@ -1210,6 +1280,13 @@
         return;
       }
 
+      if (state.preview) {
+        el.tagSuggestions.innerHTML = `<div class="tb-empty" style="padding:12px">Loading tags… ${esc(previewWaitText())}</div>`;
+        el.tagSuggestions.classList.remove('hidden');
+        activeIdx = -1;
+        currentMatches = [];
+        return;
+      }
       currentMatches = searchTagsRanked(query, 'all').slice(0, 18);
       if (!currentMatches.length) {
         el.tagSuggestions.innerHTML = `<div class="tb-empty" style="padding:12px">No tags match "${esc(query)}". Try Browse Tags to explore the full tree.</div>`;
@@ -1332,6 +1409,12 @@
   }
 
   function renderTagBrowser() {
+    if (state.preview) {
+      el.tbSubtitle.textContent = 'Loading tags…';
+      renderTagChipsInto(el.tbSelected);
+      el.tbList.innerHTML = `<div class="tb-empty">Loading the full catalog… ${esc(previewWaitText())}</div>`;
+      return;
+    }
     const counts = ensureTagCounts();
     const langLabel = state.lang === 'all' ? 'all languages' : langName(state.lang);
     el.tbSubtitle.textContent =
@@ -1560,13 +1643,15 @@
     });
   }
 
-  function populateDropdowns(catalog) {
+  // src: { stats, totalVns, platCounts } — from the full catalog or the first-page snapshot
+  function populateDropdowns(src) {
+    const catalog = src;
     const byLang = (catalog.stats && catalog.stats.byLang) || {};
     const sortedLangs = Object.entries(byLang).sort((a, b) => b[1] - a[1]);
 
     const langOpts = [
       ...sortedLangs.map(([code, cnt]) => `<option value="${esc(code)}">${esc(langName(code))} (${cnt.toLocaleString()})</option>`),
-      `<option value="all">All Languages (${catalog.vns.length.toLocaleString()})</option>`,
+      `<option value="all">All Languages (${(catalog.totalVns || 0).toLocaleString()})</option>`,
     ];
     el.lang.innerHTML = langOpts.join('');
     if (state.lang !== 'all' && !byLang[state.lang]) {
@@ -1600,12 +1685,7 @@
     }
     el.model.innerHTML = modelHtml.join('');
 
-    const platCounts = {};
-    for (const vn of catalog.vns) {
-      for (const pl of vn.pl || []) {
-        platCounts[pl] = (platCounts[pl] || 0) + 1;
-      }
-    }
+    const platCounts = catalog.platCounts || {};
     const sortedPlats = Object.entries(platCounts).sort((a, b) => b[1] - a[1]);
     el.platform.innerHTML = [
       '<option value="any">Any platform</option>',
@@ -1628,7 +1708,7 @@
      JP ⇄ EN script reader
      Data: scripts/index.json (small, loaded with the page)
            scripts/<id>/meta.json (chapter + scene outline, loaded on open)
-           scripts/<id>/cNN.json (one file per chapter, loaded on demand)
+           scripts/<id>/cNN-KK.json (scenes in ~96 KB chunks, loaded on demand)
      Line tuple: [kind, speakerJP, japanese, speakerEN, english, note?]
        kind: n narration · d dialogue · c choice · u UI / system text · s date · h section label
      ========================================================================== */
@@ -1697,8 +1777,38 @@
       return metaCache.get(entry.id);
     }
 
-    function loadChapter(idx) {
-      const file = r.meta.chapters[idx].file;
+    // Where a scene lives: newer imports store scenes in ~96 KB chunk files (sec.f / sec.o),
+    // older ones in one file per chapter.
+    function secRef(ci, si) {
+      const ch = r.meta.chapters[ci];
+      const s = ch.sections[si];
+      return s && s.f ? { file: s.f, o: s.o } : { file: ch.file, o: si };
+    }
+
+    async function loadSection(ci, si) {
+      const ref = secRef(ci, si);
+      const data = await loadFile(ref.file);
+      return data.sections[ref.o];
+    }
+
+    // Fetch the next scene's chunk in the background so "next" is instant on slow connections
+    function prefetchNext() {
+      const chs = r.meta.chapters;
+      let ci = r.ch;
+      let si = r.sec + 1;
+      if (si >= chs[ci].sections.length) {
+        ci += 1;
+        si = 0;
+      }
+      if (ci >= chs.length) return;
+      const ref = secRef(ci, si);
+      if (!ref.file || chapterCache.has(ref.file)) return;
+      const run = () => loadFile(ref.file).catch(() => {});
+      if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3000 });
+      else setTimeout(run, 1200);
+    }
+
+    function loadFile(file) {
       if (!chapterCache.has(file)) {
         const p = fetchJson(`scripts/${file}`).catch((err) => {
           chapterCache.delete(file);
@@ -1847,15 +1957,17 @@
       const x = nodes();
       const chMeta = r.meta.chapters[r.ch];
       x.body.innerHTML = '<div class="sr-loading">Loading script…</div>';
-      let data;
+      const want = `${r.ch}:${r.sec}`;
+      let section;
       try {
-        data = await loadChapter(r.ch);
+        section = await loadSection(r.ch, r.sec);
       } catch (err) {
-        x.body.innerHTML = `<div class="sr-loading">Could not load this chapter (${esc(err.message)}).</div>`;
+        x.body.innerHTML = `<div class="sr-loading">Could not load this scene (${esc(err.message)}).</div>`;
         return;
       }
-      const section = data.sections[r.sec];
+      if (want !== `${r.ch}:${r.sec}`) return; // user moved on while this scene was loading
       if (!section) return;
+      prefetchNext();
       const q = r.query.trim();
       const hl = q || r.highlight;
       let num = 0;
@@ -1893,46 +2005,83 @@
       const results = [];
       let total = 0;
       x.body.innerHTML = '<div class="sr-loading">Searching…</div>';
-      for (let ci = 0; ci < r.meta.chapters.length; ci++) {
-        x.status.textContent = `Searching ${r.meta.chapters[ci].name} (${ci + 1}/${r.meta.chapters.length})…`;
+
+      // Group scenes by the file they live in, in reading order, so each file is fetched once
+      const groups = [];
+      r.meta.chapters.forEach((ch, ci) => {
+        ch.sections.forEach((_, si) => {
+          const ref = secRef(ci, si);
+          const last = groups[groups.length - 1];
+          if (last && last.file === ref.file && last.ci === ci) last.items.push({ si, o: ref.o });
+          else groups.push({ ci, file: ref.file, items: [{ si, o: ref.o }] });
+        });
+      });
+
+      const paint = (final) => {
+        const summary = total
+          ? `${total.toLocaleString()} matching line${total > 1 ? 's' : ''} in the whole script${total > results.length ? ` · showing the first ${results.length}` : ''}`
+          : `No lines match “${q}”`;
+        if (final) x.status.textContent = total ? summary : `${summary}.`;
+        if (!results.length) {
+          if (final) x.body.innerHTML = '';
+          return;
+        }
+        let lastKey = '';
+        x.body.innerHTML = results
+          .map((res) => {
+            const key = `${res.ci}:${res.si}`;
+            const head =
+              key !== lastKey
+                ? `<div class="sr-divider sr-result-head"><span>${esc(r.meta.chapters[res.ci].name)} › ${esc(res.sec)}</span></div>`
+                : '';
+            lastKey = key;
+            return (
+              head +
+              lineHtml(res.line, res.num, q, `data-jump="${res.ci}:${res.si}:${res.num}" title="Open this line in its scene"`)
+            );
+          })
+          .join('');
+      };
+
+      // Results are shown as they are found, so slow connections see matches early
+      let painted = 0;
+      let lastPaint = 0;
+      for (let gi = 0; gi < groups.length; gi++) {
+        const g = groups[gi];
+        const pct = Math.floor((gi / groups.length) * 100);
+        x.status.textContent = `Searching ${r.meta.chapters[g.ci].name} · ${pct}%${total ? ` · ${total.toLocaleString()} found so far` : ''}…`;
         let data;
         try {
-          data = await loadChapter(ci);
+          data = await loadFile(g.file);
         } catch {
           continue;
         }
         if (token !== r.searchToken) return; // superseded
-        data.sections.forEach((s, si) => {
+        for (const { si, o } of g.items) {
+          const s = data.sections[o];
+          if (!s) continue;
           let num = 0;
           for (const line of s.lines) {
             if (line[0] === 'h') continue;
             num += 1;
             if (!lineMatches(line, q)) continue;
             total += 1;
-            if (results.length < MAX_CORPUS_RESULTS) results.push({ ci, si, num, line, sec: s.name });
+            if (results.length < MAX_CORPUS_RESULTS) results.push({ ci: g.ci, si, num, line, sec: s.name });
           }
-        });
+        }
+        const now = Date.now();
+        if (results.length > painted && now - lastPaint > 700) {
+          const first = painted === 0;
+          paint(false);
+          if (first) x.body.scrollTop = 0;
+          painted = results.length;
+          lastPaint = now;
+        }
       }
       if (token !== r.searchToken) return;
-      x.status.textContent = total
-        ? `${total.toLocaleString()} matching line${total > 1 ? 's' : ''} in the whole script${total > results.length ? ` · showing the first ${results.length}` : ''}`
-        : `No lines match “${q}”.`;
-      let lastKey = '';
-      x.body.innerHTML = results
-        .map((res) => {
-          const key = `${res.ci}:${res.si}`;
-          const head =
-            key !== lastKey
-              ? `<div class="sr-divider sr-result-head"><span>${esc(r.meta.chapters[res.ci].name)} › ${esc(res.sec)}</span></div>`
-              : '';
-          lastKey = key;
-          return (
-            head +
-            lineHtml(res.line, res.num, q, `data-jump="${res.ci}:${res.si}:${res.num}" title="Open this line in its scene"`)
-          );
-        })
-        .join('');
-      x.body.scrollTop = 0;
+      const firstPaint = painted === 0;
+      paint(true);
+      if (firstPaint) x.body.scrollTop = 0;
     }
 
     function runSearch() {
@@ -1979,7 +2128,7 @@
       const e = r.entry;
       const vn = state.vns.find((v) => v.id === e.vid);
       x.title.textContent = e.title || (vn && vn.t) || e.id;
-      const img = vn && coverUrl(vn.img);
+      const img = vn && coverUrl(vn.img, vn.nt);
       const nsfw = vn && ((vn.sx || 0) >= 1 || (vn.vl || 0) >= 1);
       x.cover.classList.toggle('hidden', !img);
       x.cover.classList.toggle('blurred', Boolean(state.blurNsfw && nsfw));
@@ -2173,6 +2322,9 @@
   })();
 
   function wireEvents() {
+    el.container.addEventListener('error', coverFallback, true);
+    const srCover = document.getElementById('sr-cover');
+    if (srCover) srCover.addEventListener('error', coverFallback);
     let debounceTimer = null;
     el.q.addEventListener('input', () => {
       state.q = el.q.value;
@@ -2327,6 +2479,156 @@
     setupTagBrowser();
   }
 
+  // ---- data loading ----------------------------------------------------------
+  // index.html starts the downloads in <head> (window.__boot) so they overlap with app.js.
+  const boot = window.__boot || {};
+
+  function bootFetch(key, url) {
+    const p = boot[key];
+    boot[key] = null;
+    return Promise.resolve(p)
+      .catch(() => null)
+      .then((resp) => (resp && resp.ok ? resp : fetch(url)));
+  }
+
+  // Reads a JSON response while reporting progress (expectedBytes = uncompressed size)
+  async function readJsonWithProgress(resp, expectedBytes, onProgress) {
+    if (!resp.body || !resp.body.getReader || !expectedBytes || typeof TextDecoder === 'undefined') {
+      return resp.json();
+    }
+    const reader = resp.body.getReader();
+    const chunks = [];
+    let received = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.length;
+      onProgress(Math.min(99, Math.floor((received / expectedBytes) * 100)));
+    }
+    const buf = new Uint8Array(received);
+    let off = 0;
+    for (const c of chunks) {
+      buf.set(c, off);
+      off += c.length;
+    }
+    return JSON.parse(new TextDecoder().decode(buf));
+  }
+
+  function prepVn(vn) {
+    const extra = [];
+    for (const e of Object.values(vn.mtl || {})) {
+      for (const r of e.r || []) {
+        if (r[1]) extra.push(r[1]);
+        if (Array.isArray(r[6])) extra.push(...r[6]);
+      }
+    }
+    return {
+      ...vn,
+      _search: [vn.id, vn.t, vn.ot, vn.al, ...extra].filter(Boolean).join(' ').toLowerCase(),
+    };
+  }
+
+  function showPreview(first) {
+    state.preview = { lang: first.lang || 'en', total: first.total || first.vns.length, pct: 0 };
+    buildTagTaxonomy(first.tags || {});
+    state.vns = first.vns.map(prepVn);
+    populateDropdowns(first);
+    syncControlsFromState();
+    applyFilters(false);
+    el.dbStatus.textContent = 'Loading full catalog…';
+  }
+
+  function setPreviewProgress(pct) {
+    if (!state.preview || pct === state.preview.pct) return;
+    state.preview.pct = pct;
+    el.dbStatus.textContent = `Loading full catalog… ${pct}%`;
+    const wait = document.getElementById('preview-wait');
+    if (wait) wait.textContent = previewWaitText();
+  }
+
+  function applyCatalog(catalog, tagsPayload) {
+    state.catalog = catalog;
+    state.preview = null;
+    buildTagTaxonomy((tagsPayload && tagsPayload.tags) || catalog.tags || {});
+    state.vns = (catalog.vns || []).map(prepVn);
+
+    const platCounts = {};
+    for (const vn of state.vns) {
+      for (const pl of vn.pl || []) platCounts[pl] = (platCounts[pl] || 0) + 1;
+    }
+    const updatedDate = catalog.updatedAt ? new Date(catalog.updatedAt).toISOString().slice(0, 10) : 'unknown';
+    el.dbStatus.textContent = `${state.vns.length.toLocaleString()} MTL VNs · Updated ${updatedDate}`;
+
+    populateDropdowns({ stats: catalog.stats, totalVns: state.vns.length, platCounts });
+    syncControlsFromState();
+    applyFilters(false);
+    if (state.tbOpen) renderTagBrowser();
+  }
+
+  // Tag descriptions (tooltips, tag browser, tag search) load after everything else
+  let tagDescsPromise = null;
+  function loadTagDescs(force = false) {
+    if (tagDescsPromise && !force) return tagDescsPromise;
+    tagDescsPromise = fetch('data/tag-desc.json')
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((payload) => {
+        if (!payload || !payload.descs) return;
+        state.tagDescs = payload.descs;
+        for (const [id, desc] of Object.entries(payload.descs)) {
+          const meta = state.tagMeta.get(id);
+          if (meta) {
+            meta.desc = desc;
+            meta.descLower = desc.toLowerCase();
+          }
+        }
+        el.container.querySelectorAll('.vn-tag-btn[data-tag]').forEach((btn) => {
+          const meta = state.tagMeta.get(btn.dataset.tag);
+          if (meta) btn.title = tagTip(meta);
+        });
+        if (state.tbOpen) renderTagBrowser();
+      })
+      .catch(() => {
+        tagDescsPromise = null;
+      });
+    return tagDescsPromise;
+  }
+
+  function whenIdle(fn) {
+    if ('requestIdleCallback' in window) requestIdleCallback(fn, { timeout: 4000 });
+    else setTimeout(fn, 1500);
+  }
+
+  // Re-read catalog + tags (used when the service worker reports a newer daily build)
+  let reloadTimer = 0;
+  function scheduleDataReload() {
+    clearTimeout(reloadTimer);
+    reloadTimer = setTimeout(async () => {
+      try {
+        const [catResp, tagsResp] = await Promise.all([fetch('data/catalog.json'), fetch('data/tags.json')]);
+        if (!catResp.ok) return;
+        const catalog = await catResp.json();
+        const tagsPayload = tagsResp.ok ? await tagsResp.json() : null;
+        if (state.catalog && catalog.updatedAt === state.catalog.updatedAt) return;
+        applyCatalog(catalog, tagsPayload);
+        loadTagDescs(true);
+      } catch {
+        // keep showing the data we have
+      }
+    }, 800);
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      const msg = event.data || {};
+      if (msg.type !== 'data-updated') return;
+      if (/\/data\/(catalog|tags)\.json$/.test(msg.path || '')) scheduleDataReload();
+      else if (/\/data\/tag-desc\.json$/.test(msg.path || '')) loadTagDescs(true);
+    });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
   async function init() {
     loadAdminDrafts();
     loadBlurPref();
@@ -2335,58 +2637,56 @@
     wireEvents();
     ScriptReader.wire();
 
+    // Start everything at once (the <head> script usually already has)
+    const scriptsP = bootFetch('scripts', 'scripts/index.json')
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then((j) => ScriptReader.setIndex((j && j.scripts) || []))
+      .catch(() => ScriptReader.setIndex([]));
+    const wantPreview = Boolean(boot.first);
+    const firstP = wantPreview
+      ? bootFetch('first', 'data/first.json')
+          .then((resp) => (resp.ok ? resp.json() : null))
+          .catch(() => null)
+      : Promise.resolve(null);
+    let catalogP = null;
+    let tagsP = null;
+    const startFull = () => {
+      if (catalogP) return;
+      catalogP = bootFetch('catalog', 'data/catalog.json');
+      tagsP = bootFetch('tags', 'data/tags.json')
+        .then((resp) => (resp.ok ? resp.json() : null))
+        .catch(() => null);
+    };
+    // With a snapshot coming, the catalog waits until the first page is shown (bandwidth goes
+    // to what is visible first); otherwise it starts now.
+    if (!wantPreview) startFull();
+
     try {
-      const [catResp, tagsResp, scriptsResp] = await Promise.all([
-        fetch('data/catalog.json'),
-        fetch('data/tags.json').catch(() => null),
-        fetch('scripts/index.json').catch(() => null),
-      ]);
-      if (scriptsResp && scriptsResp.ok) {
-        try {
-          ScriptReader.setIndex((await scriptsResp.json()).scripts);
-        } catch {
-          ScriptReader.setIndex([]);
-        }
+      // 1. First page from the small snapshot (default view only)
+      let expectedBytes = 0;
+      const first = await firstP;
+      if (first && Array.isArray(first.vns) && previewCoversState(first)) {
+        await scriptsP;
+        showPreview(first);
+        expectedBytes = first.catalogBytes || 0;
       }
+      startFull();
+
+      // 2. Full catalog (streamed, with progress when the size is known)
+      const catResp = await catalogP;
       if (!catResp.ok) throw new Error(`HTTP ${catResp.status} loading data/catalog.json`);
-      const catalog = await catResp.json();
-      let tagsPayload = null;
-      if (tagsResp && tagsResp.ok) {
-        try {
-          tagsPayload = await tagsResp.json();
-        } catch {
-          tagsPayload = null;
-        }
-      }
+      const catalog = await readJsonWithProgress(catResp, expectedBytes, setPreviewProgress);
+      const tagsPayload = await tagsP;
+      await scriptsP;
+      applyCatalog(catalog, tagsPayload);
 
-      state.catalog = catalog;
-      buildTagTaxonomy((tagsPayload && tagsPayload.tags) || catalog.tags || {});
-
-      // Pre-build lowercase search string per VN (including detected models)
-      state.vns = (catalog.vns || []).map((vn) => {
-        const extra = [];
-        for (const e of Object.values(vn.mtl || {})) {
-          for (const r of e.r || []) {
-            if (r[1]) extra.push(r[1]);
-            if (Array.isArray(r[6])) extra.push(...r[6]);
-          }
-        }
-        return {
-          ...vn,
-          _search: [vn.id, vn.t, vn.ot, vn.al, ...extra].filter(Boolean).join(' ').toLowerCase(),
-        };
-      });
-
-      const updatedDate = catalog.updatedAt ? new Date(catalog.updatedAt).toISOString().slice(0, 10) : 'unknown';
-      el.dbStatus.textContent = `${state.vns.length.toLocaleString()} MTL VNs · Updated ${updatedDate}`;
-
-      populateDropdowns(catalog);
-      syncControlsFromState();
-      applyFilters(false);
       if (initialScript && initialScript.id) {
         ScriptReader.open(initialScript.id, initialScript);
       }
+      whenIdle(() => loadTagDescs());
+      registerServiceWorker();
     } catch (err) {
+      state.preview = null;
       el.dbStatus.textContent = 'Catalog unavailable';
       el.errorBanner.classList.remove('hidden');
       el.errorBanner.innerHTML = `
@@ -2396,6 +2696,14 @@
         (or trigger the GitHub Actions workflow to deploy automatically).
       `;
     }
+  }
+
+  // The snapshot only matches the default view on page 1
+  function previewCoversState(first) {
+    state.preview = { lang: first.lang || 'en', total: 0, pct: 0 };
+    const ok = previewCovers() && state.page === 1;
+    state.preview = null;
+    return ok;
   }
 
   init();

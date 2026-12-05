@@ -11,9 +11,12 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
 1. **Once per day (10:30 UTC)** — right after VNDB publishes its daily dump — GitHub Actions runs [`.github/workflows/deploy-pages.yml`](./.github/workflows/deploy-pages.yml).
 2. [`scripts/build-site-data.mjs`](./scripts/build-site-data.mjs) downloads VNDB's official daily dump (`https://dl.vndb.org/dump/vndb-db-latest.tar.zst`) **once**, extracts all VNs with at least one `mtl = true` release (along with titles, ratings, vote counts, length, platforms, non-spoiler tags, cover image IDs, NSFW flags, human-translated languages, and MTL release links), and writes:
    - `site/data/catalog.json` — rich catalog for the website
+   - `site/data/first.json` — first page of the default view, so results appear before the catalog finishes downloading
+   - `site/data/tags.json` / `site/data/tag-desc.json` — tag tree, and tag descriptions (loaded last)
    - `site/data/mtl-index.json` — compact index compatible with the optional userscript
-3. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
-4. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
+3. [`scripts/optimize-site.mjs`](./scripts/optimize-site.mjs) minifies the JS/CSS (esbuild), inlines the CSS into the page, and stamps the service worker with the build version.
+4. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
+5. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
 
 ## Website Features
 
@@ -22,6 +25,7 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
 - **MTL-Only filter**: Isolate VNs whose *only* translation in that language is MTL (no human translation exists yet).
 - **Rich filters**: Release type (Complete / Patch / Full / Unofficial / Official MTL), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
 - **Grid & Table views**, **NSFW cover blur** (on by default, click any cover to reveal), and **shareable URL filters**.
+- **Fast on slow connections (even 2G)**: the first page of results comes from a ~13 KB snapshot (`data/first.json`) and shows in a few seconds, while the full catalog streams in behind it with a progress readout. Covers use VNDB's 256px thumbnails, tag descriptions load last, and a service worker makes repeat visits instant and lets the site work offline.
 
 ---
 
@@ -63,7 +67,7 @@ python scripts/import-script-xlsx.py "My VN script.xlsx" --vid v12345 --id my-vn
 git add site/scripts && git commit -m "Add My VN script" && git push
 ```
 
-The importer writes `site/scripts/<id>/` (an outline plus one JSON file per chapter) and registers the script in `site/scripts/index.json`. Running it again with the same `--id` replaces that script.
+The importer writes `site/scripts/<id>/` (an outline plus the scenes in ~96 KB chunk files, so the reader downloads only the scene being read) and registers the script in `site/scripts/index.json`. Running it again with the same `--id` replaces that script; `--from-json` re-chunks an already imported script without the workbook.
 
 ---
 

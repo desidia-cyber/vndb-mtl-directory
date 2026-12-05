@@ -5,12 +5,36 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VNDB MTL Directory — Search AI &amp; Machine-Translated Visual Novels</title>
   <meta name="description" content="Search and filter AI / Machine-Translated (MTL) visual novel releases on VNDB. Updated daily from VNDB's official database dump." />
-  <link rel="icon" type="image/png" href="avatar.png" />
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48.png" />
+  <link rel="preconnect" href="https://t.vndb.org" />
   <script>
     try {
       var t = localStorage.getItem('vndb_mtl_theme_v1');
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch (e) {}
+    // Start the data downloads now so they overlap with app.js (picked up by app.js via window.__boot).
+    // Default view (no filters, page 1): fetch only the small first-page snapshot here, and let
+    // app.js start the big catalog once that page is on screen, so it doesn't eat the bandwidth.
+    // Any other view needs the full catalog anyway, so start it right away.
+    (function () {
+      var B = (window.__boot = {});
+      if (!window.fetch) return;
+      var none = function () { return null; };
+      var plain = true;
+      try {
+        new URLSearchParams(location.search).forEach(function (v, k) {
+          if (k !== 'view' && k !== 'admin') plain = false;
+        });
+        if (/(^|[#&])script=/.test(location.hash)) plain = false;
+      } catch (e) { plain = false; }
+      B.scripts = fetch('scripts/index.json').catch(none);
+      if (plain) {
+        B.first = fetch('data/first.json').catch(none);
+      } else {
+        B.catalog = fetch('data/catalog.json').catch(none);
+        B.tags = fetch('data/tags.json').catch(none);
+      }
+    })();
   </script>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -18,7 +42,7 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <img class="brand-avatar" src="avatar.png" alt="VNDB MTL Directory" width="42" height="42" />
+        <img class="brand-avatar" src="avatar-84.webp" alt="VNDB MTL Directory" width="42" height="42" />
         <div class="brand-text">
           <h1>VNDB MTL Directory</h1>
           <p class="subtitle">AI &amp; machine-translated visual novels from VNDB</p>
