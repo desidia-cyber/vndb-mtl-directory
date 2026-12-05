@@ -109,6 +109,7 @@
     tbHideEmpty: true,
     adminMode: false,
     adminDrafts: {},
+    scriptsByVid: new Map(),
   };
 
   const el = {
@@ -164,8 +165,8 @@
 
   function modelFamily(modelName) {
     const m = String(modelName || '').toLowerCase();
-    if (/claude|opus|sonnet|haiku/.test(m)) return 'Claude';
-    if (/\bgpt\b|chatgpt|\bsol\b|\bastra\b|\bo[134](?:\b|-)/.test(m)) return 'GPT / OpenAI';
+    if (/claude|opus|sonnet|haiku|fable/.test(m)) return 'Claude';
+    if (/\bgpt\b|chatgpt|\bsol\b|\bastra\b|\bluna\b|\bo[134](?:\b|-)/.test(m)) return 'GPT / OpenAI';
     if (/gemini/.test(m)) return 'Gemini';
     if (/deepseek/.test(m)) return 'DeepSeek';
     if (/grok/.test(m)) return 'Grok';
@@ -177,6 +178,8 @@
     if (/kimi|moonshot/.test(m)) return 'Kimi';
     if (/minimax/.test(m)) return 'MiniMax';
     if (/sakura/.test(m)) return 'SakuraLLM';
+    if (/ollama|lm studio|koboldcpp|local llm/.test(m)) return 'Local LLM';
+    if (/unnamed llm/.test(m)) return 'Unnamed LLM';
     if (/deepl/.test(m)) return 'DeepL';
     if (/sugoi/.test(m)) return 'Sugoi';
     if (/google translate|google mtl|\bgtl\b/.test(m)) return 'Google Translate';
@@ -328,7 +331,7 @@
     if (state.adminMode) p.set('admin', '1');
 
     const qs = p.toString();
-    const nextUrl = qs ? `${location.pathname}?${qs}` : location.pathname;
+    const nextUrl = (qs ? `${location.pathname}?${qs}` : location.pathname) + location.hash;
     history.replaceState(null, '', nextUrl);
   }
 
@@ -656,6 +659,8 @@
         if (vn.hl && vn.hl.includes(state.lang)) continue;
       } else if (state.scope === 'has-human' && state.lang !== 'all') {
         if (!vn.hl || !vn.hl.includes(state.lang)) continue;
+      } else if (state.scope === 'has-script') {
+        if (!state.scriptsByVid.has(vn.id)) continue;
       }
 
       if (state.length !== 'any' && String(vn.len) !== state.length) continue;
@@ -852,6 +857,13 @@
 
         const lenHtml = vn.len && LENGTH_LABELS[vn.len] ? `<span class="pill">${LENGTH_LABELS[vn.len]}</span>` : '';
         const dateHtml = vn.rel ? `<span class="pill">${formatIntDate(vn.rel)}</span>` : '';
+        const script = state.scriptsByVid.get(vn.id);
+        const scriptHtml = script
+          ? `<button type="button" class="pill pill-script" data-script="${esc(script.id)}" title="Read the Japanese and English script side by side (${script.lines.toLocaleString()} lines)">
+               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>
+               JP ⇄ EN script
+             </button>`
+          : '';
 
         const tagsHtml = (vn.tg || [])
           .slice(0, 7)
@@ -929,6 +941,7 @@
                   ${statusPill}
                   ${lenHtml}
                   ${dateHtml}
+                  ${scriptHtml}
                 </div>
                 ${tagsHtml ? `<div class="vn-tags">${tagsHtml}</div>` : ''}
               </div>
@@ -963,6 +976,9 @@
   }
 
   function wireModelAndAdminButtons() {
+    el.container.querySelectorAll('[data-script]').forEach((btn) => {
+      btn.addEventListener('click', () => ScriptReader.open(btn.dataset.script));
+    });
     el.container.querySelectorAll('.model-badge').forEach((btn) => {
       btn.addEventListener('click', () => {
         const m = btn.dataset.model;
@@ -1035,6 +1051,11 @@
             <td>
               <a href="https://vndb.org/${esc(vn.id)}" target="_blank" rel="noopener" style="font-weight:600">${esc(vn.t)}</a>
               ${vn.ot ? `<div style="font-size:11px;color:var(--muted)">${esc(vn.ot)}</div>` : ''}
+              ${
+                state.scriptsByVid.has(vn.id)
+                  ? `<button type="button" class="pill pill-script pill-script-sm" data-script="${esc(state.scriptsByVid.get(vn.id).id)}">JP ⇄ EN script</button>`
+                  : ''
+              }
             </td>
             <td>${vn.r > 0 ? `<strong>${(vn.r / 100).toFixed(2)}</strong> <span style="color:var(--muted)">(${vn.vc})</span>` : '—'}</td>
             <td>${vn.len && LENGTH_LABELS[vn.len] ? LENGTH_LABELS[vn.len].split(' ')[0] : '—'}</td>
@@ -1603,6 +1624,554 @@
         : `${count} release override${count > 1 ? 's' : ''} staged — copy JSON & commit to overrides/models.json on GitHub.`;
   }
 
+  /* ==========================================================================
+     JP ⇄ EN script reader
+     Data: scripts/index.json (small, loaded with the page)
+           scripts/<id>/meta.json (chapter + scene outline, loaded on open)
+           scripts/<id>/cNN.json (one file per chapter, loaded on demand)
+     Line tuple: [kind, speakerJP, japanese, speakerEN, english, note?]
+       kind: n narration · d dialogue · c choice · u UI / system text · s date · h section label
+     ========================================================================== */
+  const ScriptReader = (() => {
+    const LAYOUT_KEY = 'vndb_mtl_script_layout_v1';
+    const WRAP_KEY = 'vndb_mtl_script_wrap_v1';
+    const MAX_CORPUS_RESULTS = 400;
+    const byId = new Map();
+    const metaCache = new Map();
+    const chapterCache = new Map();
+    const r = {
+      entry: null,
+      meta: null,
+      ch: 0,
+      sec: 0,
+      query: '',
+      scope: 'section',
+      layout: 'side',
+      focusLine: 0,
+      highlight: '',
+      wrap: 'reflow',
+      searchToken: 0,
+    };
+    let n = null;
+
+    function nodes() {
+      if (n) return n;
+      n = {
+        root: document.getElementById('script-reader'),
+        cover: document.getElementById('sr-cover'),
+        title: document.getElementById('sr-title'),
+        sub: document.getElementById('sr-sub'),
+        close: document.getElementById('sr-close'),
+        chapter: document.getElementById('sr-chapter'),
+        section: document.getElementById('sr-section'),
+        prev: document.getElementById('sr-prev'),
+        next: document.getElementById('sr-next'),
+        search: document.getElementById('sr-search'),
+        scopeBtns: [...document.querySelectorAll('#script-reader [data-sr-scope]')],
+        layoutBtns: [...document.querySelectorAll('#script-reader [data-sr-layout]')],
+        wrapBtns: [...document.querySelectorAll('#script-reader [data-sr-wrap]')],
+        status: document.getElementById('sr-status'),
+        body: document.getElementById('sr-body'),
+      };
+      return n;
+    }
+
+    function setIndex(list) {
+      byId.clear();
+      state.scriptsByVid = new Map();
+      for (const s of list || []) {
+        if (!s || !s.id || !s.vid) continue;
+        byId.set(s.id, s);
+        state.scriptsByVid.set(s.vid, s);
+      }
+    }
+
+    async function fetchJson(url) {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading ${url}`);
+      return resp.json();
+    }
+
+    async function loadMeta(entry) {
+      if (!metaCache.has(entry.id)) metaCache.set(entry.id, fetchJson(`scripts/${entry.id}/meta.json`));
+      return metaCache.get(entry.id);
+    }
+
+    function loadChapter(idx) {
+      const file = r.meta.chapters[idx].file;
+      if (!chapterCache.has(file)) {
+        const p = fetchJson(`scripts/${file}`).catch((err) => {
+          chapterCache.delete(file);
+          throw err;
+        });
+        chapterCache.set(file, p);
+      }
+      return chapterCache.get(file);
+    }
+
+    // ---- text formatting -------------------------------------------------
+    const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    function rubyize(html) {
+      // 漢字《かんじ》 → <ruby>
+      return html.replace(
+        /([㐀-鿿豈-﫿々〆ァ-ヺー]+)《([^》<]{1,30})》/g,
+        '<ruby>$1<rt>$2</rt></ruby>'
+      );
+    }
+
+    function fmt(text, query) {
+      const raw = String(text || '');
+      if (!raw) return '';
+      if (!query) return rubyize(esc(raw));
+      const re = new RegExp(escapeRe(query), 'gi');
+      let out = '';
+      let last = 0;
+      for (const m of raw.matchAll(re)) {
+        out += rubyize(esc(raw.slice(last, m.index))) + `<mark>${esc(m[0])}</mark>`;
+        last = m.index + m[0].length;
+      }
+      return out + rubyize(esc(raw.slice(last)));
+    }
+
+    function lineMatches(line, q) {
+      if (!q) return true;
+      const ql = q.toLowerCase();
+      return (
+        (line[2] && line[2].toLowerCase().includes(ql)) ||
+        (line[4] && line[4].toLowerCase().includes(ql)) ||
+        (line[1] && line[1].toLowerCase().includes(ql)) ||
+        (line[3] && line[3].toLowerCase().includes(ql))
+      );
+    }
+
+    const KIND_LABEL = { c: 'Choice', u: 'UI', s: 'Date' };
+
+    function reflow(text, isJp) {
+      if (!text || r.wrap === 'game') return text;
+      return isJp ? text.replace(/\n+/g, '') : text.replace(/\s*\n\s*/g, ' ');
+    }
+
+    function lineHtml(line, num, q, extraAttr = '') {
+      const [kind, spkJp, rawJp, spkEn, rawEn, note] = line;
+      const jp = reflow(rawJp, true);
+      const en = reflow(rawEn, false);
+      if (kind === 'h') {
+        return `<div class="sr-divider"><span>${fmt(jp || en, q)}</span></div>`;
+      }
+      const tag = KIND_LABEL[kind] ? `<span class="sr-kind">${KIND_LABEL[kind]}</span>` : '';
+      const spk = (s) => (s ? `<div class="sr-spk${s[0] === '#' ? ' sr-spk-id' : ''}">${fmt(s, q)}</div>` : '');
+      return `
+        <div class="sr-line k-${esc(kind)}${num === r.focusLine ? ' sr-focus' : ''}" data-line="${num}" ${extraAttr}>
+          <a class="sr-num" href="#" data-line-link="${num}" title="Copy a link to this line">${num}</a>
+          <div class="sr-cell sr-jp" lang="ja">${tag}${spk(spkJp)}<div class="sr-text">${fmt(jp, q) || '<span class="sr-empty">—</span>'}</div></div>
+          <div class="sr-cell sr-en" lang="en">${tag}${spk(spkEn)}<div class="sr-text">${fmt(en, q) || '<span class="sr-empty">(untranslated)</span>'}</div></div>
+          ${note ? `<div class="sr-note">${esc(note)}</div>` : ''}
+        </div>`;
+    }
+
+    // ---- rendering ---------------------------------------------------------
+    function fillChapterSelect() {
+      const x = nodes();
+      x.chapter.innerHTML = r.meta.chapters
+        .map((c, i) => `<option value="${i}">${esc(c.name)} · ${c.lines.toLocaleString()} lines</option>`)
+        .join('');
+      x.chapter.value = String(r.ch);
+    }
+
+    function fillSectionSelect() {
+      const x = nodes();
+      const secs = r.meta.chapters[r.ch].sections;
+      x.section.innerHTML = secs
+        .map((s, i) => `<option value="${i}">${esc(s.name)} · ${s.lines.toLocaleString()}</option>`)
+        .join('');
+      x.section.value = String(r.sec);
+      x.section.disabled = secs.length <= 1;
+      updateStepButtons();
+    }
+
+    function flatPos() {
+      let pos = 0;
+      for (let i = 0; i < r.ch; i++) pos += r.meta.chapters[i].sections.length;
+      return pos + r.sec;
+    }
+    function flatTotal() {
+      return r.meta.chapters.reduce((a, c) => a + c.sections.length, 0);
+    }
+    function updateStepButtons() {
+      const x = nodes();
+      const pos = flatPos();
+      x.prev.disabled = pos <= 0;
+      x.next.disabled = pos >= flatTotal() - 1;
+    }
+
+    function step(delta) {
+      const chs = r.meta.chapters;
+      let ch = r.ch;
+      let sec = r.sec + delta;
+      while (sec < 0 && ch > 0) {
+        ch -= 1;
+        sec += chs[ch].sections.length;
+      }
+      while (sec >= chs[ch].sections.length && ch < chs.length - 1) {
+        sec -= chs[ch].sections.length;
+        ch += 1;
+      }
+      if (sec < 0 || sec >= chs[ch].sections.length) return;
+      goTo(ch, sec, 0, true);
+    }
+
+    async function goTo(ch, sec, line = 0, scrollTop = false) {
+      const chapterChanged = ch !== r.ch;
+      r.ch = ch;
+      r.sec = sec;
+      r.focusLine = line;
+      if (chapterChanged || nodes().chapter.value !== String(ch)) {
+        nodes().chapter.value = String(ch);
+      }
+      fillSectionSelect();
+      if (r.scope === 'all' && r.query) {
+        // jumping from a whole-script result shows the scene in full, keeping the term highlighted
+        r.highlight = r.query.trim();
+        r.query = '';
+        nodes().search.value = '';
+        setScope('section', false);
+      } else {
+        r.highlight = '';
+      }
+      await renderSection(scrollTop);
+      writeHash();
+    }
+
+    async function renderSection(scrollTop) {
+      const x = nodes();
+      const chMeta = r.meta.chapters[r.ch];
+      x.body.innerHTML = '<div class="sr-loading">Loading script…</div>';
+      let data;
+      try {
+        data = await loadChapter(r.ch);
+      } catch (err) {
+        x.body.innerHTML = `<div class="sr-loading">Could not load this chapter (${esc(err.message)}).</div>`;
+        return;
+      }
+      const section = data.sections[r.sec];
+      if (!section) return;
+      const q = r.query.trim();
+      const hl = q || r.highlight;
+      let num = 0;
+      let shown = 0;
+      const html = [];
+      for (const line of section.lines) {
+        if (line[0] !== 'h') num += 1;
+        if (q && (line[0] === 'h' || !lineMatches(line, q))) continue;
+        if (line[0] !== 'h') shown += 1;
+        html.push(lineHtml(line, line[0] === 'h' ? 0 : num, hl));
+      }
+      x.body.innerHTML =
+        html.join('') ||
+        `<div class="sr-loading">No lines in this scene match “${esc(q)}”. Try <button type="button" class="link-inline" data-sr-search-all>searching the whole script</button>.</div>`;
+      x.status.textContent = q
+        ? `${shown.toLocaleString()} of ${num.toLocaleString()} lines in this scene match`
+        : `${chMeta.name} › ${section.name} · ${num.toLocaleString()} lines`;
+      const focus = r.focusLine ? x.body.querySelector(`.sr-line[data-line="${r.focusLine}"]`) : null;
+      if (focus) focus.scrollIntoView({ block: 'center' });
+      else if (scrollTop) x.body.scrollTop = 0;
+    }
+
+    async function runCorpusSearch() {
+      const x = nodes();
+      const q = r.query.trim();
+      const token = ++r.searchToken;
+      if (!q) {
+        renderSection(true);
+        return;
+      }
+      if (q.length < 2) {
+        x.status.textContent = 'Type at least 2 characters to search the whole script.';
+        return;
+      }
+      const results = [];
+      let total = 0;
+      x.body.innerHTML = '<div class="sr-loading">Searching…</div>';
+      for (let ci = 0; ci < r.meta.chapters.length; ci++) {
+        x.status.textContent = `Searching ${r.meta.chapters[ci].name} (${ci + 1}/${r.meta.chapters.length})…`;
+        let data;
+        try {
+          data = await loadChapter(ci);
+        } catch {
+          continue;
+        }
+        if (token !== r.searchToken) return; // superseded
+        data.sections.forEach((s, si) => {
+          let num = 0;
+          for (const line of s.lines) {
+            if (line[0] === 'h') continue;
+            num += 1;
+            if (!lineMatches(line, q)) continue;
+            total += 1;
+            if (results.length < MAX_CORPUS_RESULTS) results.push({ ci, si, num, line, sec: s.name });
+          }
+        });
+      }
+      if (token !== r.searchToken) return;
+      x.status.textContent = total
+        ? `${total.toLocaleString()} matching line${total > 1 ? 's' : ''} in the whole script${total > results.length ? ` · showing the first ${results.length}` : ''}`
+        : `No lines match “${q}”.`;
+      let lastKey = '';
+      x.body.innerHTML = results
+        .map((res) => {
+          const key = `${res.ci}:${res.si}`;
+          const head =
+            key !== lastKey
+              ? `<div class="sr-divider sr-result-head"><span>${esc(r.meta.chapters[res.ci].name)} › ${esc(res.sec)}</span></div>`
+              : '';
+          lastKey = key;
+          return (
+            head +
+            lineHtml(res.line, res.num, q, `data-jump="${res.ci}:${res.si}:${res.num}" title="Open this line in its scene"`)
+          );
+        })
+        .join('');
+      x.body.scrollTop = 0;
+    }
+
+    function runSearch() {
+      if (r.scope === 'all') runCorpusSearch();
+      else {
+        r.searchToken += 1;
+        renderSection(true);
+      }
+      writeHash();
+    }
+
+    function setScope(scope, rerun = true) {
+      r.scope = scope;
+      nodes().scopeBtns.forEach((b) => b.classList.toggle('active', b.dataset.srScope === scope));
+      if (rerun) runSearch();
+    }
+
+    function setLayout(layout) {
+      r.layout = layout === 'stack' ? 'stack' : 'side';
+      const x = nodes();
+      x.root.classList.toggle('sr-stacked', r.layout === 'stack');
+      x.layoutBtns.forEach((b) => b.classList.toggle('active', b.dataset.srLayout === r.layout));
+      try {
+        localStorage.setItem(LAYOUT_KEY, r.layout);
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    function setWrap(wrap, rerender = true) {
+      r.wrap = wrap === 'game' ? 'game' : 'reflow';
+      nodes().wrapBtns.forEach((b) => b.classList.toggle('active', b.dataset.srWrap === r.wrap));
+      try {
+        localStorage.setItem(WRAP_KEY, r.wrap);
+      } catch {
+        // ignore storage errors
+      }
+      if (rerender && r.entry) runSearch();
+    }
+
+    // ---- header ------------------------------------------------------------
+    function renderHeader() {
+      const x = nodes();
+      const e = r.entry;
+      const vn = state.vns.find((v) => v.id === e.vid);
+      x.title.textContent = e.title || (vn && vn.t) || e.id;
+      const img = vn && coverUrl(vn.img);
+      const nsfw = vn && ((vn.sx || 0) >= 1 || (vn.vl || 0) >= 1);
+      x.cover.classList.toggle('hidden', !img);
+      x.cover.classList.toggle('blurred', Boolean(state.blurNsfw && nsfw));
+      if (img) x.cover.src = img;
+
+      const models = new Set();
+      if (vn) {
+        for (const lo of Object.values(vn.mtl || {})) {
+          for (const rel of lo.r || []) {
+            if (!e.releases || !e.releases.length || e.releases.includes(rel[0])) {
+              getReleaseModels(rel).forEach((m) => models.add(m));
+            }
+          }
+        }
+      }
+      const rels = (e.releases || [])
+        .map((rid) => `<a href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener">${esc(rid)}</a>`)
+        .join(', ');
+      x.sub.innerHTML = [
+        `<span>${e.lines.toLocaleString()} lines · ${r.meta.chapters.length} chapters</span>`,
+        `<a href="https://vndb.org/${esc(e.vid)}" target="_blank" rel="noopener">${esc(e.vid)}</a>`,
+        rels ? `<span>English from ${rels}</span>` : '',
+        [...models].map((m) => `<span class="model-badge model-badge-static">${esc(m)}</span>`).join(''),
+        e.note ? `<span class="sr-head-note">${esc(e.note)}</span>` : '',
+      ]
+        .filter(Boolean)
+        .join('');
+    }
+
+    // ---- open / close / url -------------------------------------------------
+    function writeHash() {
+      if (!r.entry) return;
+      const p = new URLSearchParams();
+      p.set('script', r.entry.id);
+      p.set('c', String(r.ch + 1));
+      p.set('s', String(r.sec + 1));
+      if (r.focusLine) p.set('l', String(r.focusLine));
+      if (r.query.trim()) {
+        p.set('q', r.query.trim());
+        if (r.scope === 'all') p.set('in', 'all');
+      }
+      history.replaceState(null, '', `${location.pathname}${location.search}#${p.toString()}`);
+    }
+
+    function parseHash() {
+      const h = location.hash.replace(/^#/, '');
+      if (!h.includes('script=')) return null;
+      const p = new URLSearchParams(h);
+      return {
+        id: p.get('script'),
+        ch: Math.max(0, (Number(p.get('c')) || 1) - 1),
+        sec: Math.max(0, (Number(p.get('s')) || 1) - 1),
+        line: Math.max(0, Number(p.get('l')) || 0),
+        q: p.get('q') || '',
+        scope: p.get('in') === 'all' ? 'all' : 'section',
+      };
+    }
+
+    async function open(id, pos = {}) {
+      const entry = byId.get(id);
+      if (!entry) return;
+      const x = nodes();
+      r.entry = entry;
+      r.query = '';
+      r.highlight = '';
+      x.search.value = '';
+      setScope('section', false);
+      x.root.classList.remove('hidden');
+      document.body.classList.add('sr-open');
+      x.title.textContent = entry.title || entry.id;
+      x.sub.textContent = 'Loading…';
+      x.body.innerHTML = '<div class="sr-loading">Loading script…</div>';
+      try {
+        r.meta = await loadMeta(entry);
+      } catch (err) {
+        x.body.innerHTML = `<div class="sr-loading">Could not load this script (${esc(err.message)}).</div>`;
+        return;
+      }
+      r.ch = Math.min(pos.ch || 0, r.meta.chapters.length - 1);
+      r.sec = Math.min(pos.sec || 0, r.meta.chapters[r.ch].sections.length - 1);
+      r.focusLine = pos.line || 0;
+      renderHeader();
+      fillChapterSelect();
+      fillSectionSelect();
+      if (pos.q) {
+        r.query = pos.q;
+        x.search.value = pos.q;
+        setScope(pos.scope || 'section', false);
+      }
+      if (r.query && r.scope === 'all') await runCorpusSearch();
+      else await renderSection(true);
+      writeHash();
+      x.search.focus({ preventScroll: true });
+    }
+
+    function close() {
+      const x = nodes();
+      r.searchToken += 1;
+      r.entry = null;
+      x.root.classList.add('hidden');
+      document.body.classList.remove('sr-open');
+      history.replaceState(null, '', `${location.pathname}${location.search}`);
+    }
+
+    function isOpen() {
+      return Boolean(r.entry);
+    }
+
+    function wire() {
+      const x = nodes();
+      try {
+        setLayout(localStorage.getItem(LAYOUT_KEY) || (window.innerWidth < 760 ? 'stack' : 'side'));
+      } catch {
+        setLayout(window.innerWidth < 760 ? 'stack' : 'side');
+      }
+      let savedWrap = 'reflow';
+      try {
+        savedWrap = localStorage.getItem(WRAP_KEY) || 'reflow';
+      } catch {
+        // ignore storage errors
+      }
+      setWrap(savedWrap, false);
+      x.wrapBtns.forEach((b) => b.addEventListener('click', () => setWrap(b.dataset.srWrap)));
+      x.close.addEventListener('click', close);
+      x.root.addEventListener('click', (e) => {
+        if (e.target === x.root) close();
+      });
+      x.chapter.addEventListener('change', () => goTo(Number(x.chapter.value), 0, 0, true));
+      x.section.addEventListener('change', () => goTo(r.ch, Number(x.section.value), 0, true));
+      x.prev.addEventListener('click', () => step(-1));
+      x.next.addEventListener('click', () => step(1));
+      let t = null;
+      x.search.addEventListener('input', () => {
+        r.query = x.search.value;
+        clearTimeout(t);
+        t = setTimeout(runSearch, r.scope === 'all' ? 260 : 120);
+      });
+      x.scopeBtns.forEach((b) => b.addEventListener('click', () => setScope(b.dataset.srScope)));
+      x.layoutBtns.forEach((b) => b.addEventListener('click', () => setLayout(b.dataset.srLayout)));
+      x.body.addEventListener('click', (e) => {
+        const all = e.target.closest('[data-sr-search-all]');
+        if (all) {
+          setScope('all');
+          return;
+        }
+        const link = e.target.closest('[data-line-link]');
+        if (link && !link.closest('[data-jump]')) {
+          e.preventDefault();
+          r.focusLine = Number(link.dataset.lineLink) || 0;
+          x.body.querySelectorAll('.sr-focus').forEach((node) => node.classList.remove('sr-focus'));
+          link.closest('.sr-line').classList.add('sr-focus');
+          writeHash();
+          try {
+            navigator.clipboard.writeText(location.href);
+            link.dataset.copied = '1';
+            setTimeout(() => delete link.dataset.copied, 1200);
+          } catch {
+            // clipboard unavailable: the URL bar still has the link
+          }
+          return;
+        }
+        const jump = e.target.closest('[data-jump]');
+        if (jump) {
+          e.preventDefault();
+          const [ci, si, ln] = jump.dataset.jump.split(':').map(Number);
+          goTo(ci, si, ln);
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        if (!isOpen()) return;
+        if (e.key === 'Escape') {
+          if (document.activeElement === x.search && x.search.value) {
+            x.search.value = '';
+            r.query = '';
+            runSearch();
+          } else close();
+          return;
+        }
+        const typing = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '');
+        if (typing) return;
+        if (e.key === 'ArrowLeft') step(-1);
+        else if (e.key === 'ArrowRight') step(1);
+        else if (e.key === '/') {
+          e.preventDefault();
+          x.search.focus();
+        }
+      });
+    }
+
+    return { setIndex, open, close, isOpen, wire, parseHash };
+  })();
+
   function wireEvents() {
     let debounceTimer = null;
     el.q.addEventListener('input', () => {
@@ -1762,13 +2331,23 @@
     loadAdminDrafts();
     loadBlurPref();
     readUrlState();
+    const initialScript = ScriptReader.parseHash();
     wireEvents();
+    ScriptReader.wire();
 
     try {
-      const [catResp, tagsResp] = await Promise.all([
+      const [catResp, tagsResp, scriptsResp] = await Promise.all([
         fetch('data/catalog.json'),
         fetch('data/tags.json').catch(() => null),
+        fetch('scripts/index.json').catch(() => null),
       ]);
+      if (scriptsResp && scriptsResp.ok) {
+        try {
+          ScriptReader.setIndex((await scriptsResp.json()).scripts);
+        } catch {
+          ScriptReader.setIndex([]);
+        }
+      }
       if (!catResp.ok) throw new Error(`HTTP ${catResp.status} loading data/catalog.json`);
       const catalog = await catResp.json();
       let tagsPayload = null;
@@ -1804,6 +2383,9 @@
       populateDropdowns(catalog);
       syncControlsFromState();
       applyFilters(false);
+      if (initialScript && initialScript.id) {
+        ScriptReader.open(initialScript.id, initialScript);
+      }
     } catch (err) {
       el.dbStatus.textContent = 'Catalog unavailable';
       el.errorBanner.classList.remove('hidden');

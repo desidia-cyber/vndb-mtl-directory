@@ -50,6 +50,23 @@ npx serve site
 
 ---
 
+## Adding a JP ⇄ EN Script (side-by-side reader)
+
+VNs with a script get a **JP ⇄ EN script** button on their card, and the **Translation → Has JP ⇄ EN script** filter lists them all.
+The reader shows Japanese and English line by line, with chapter and scene navigation, search within a scene or across the whole script, and links to individual lines.
+
+To add a script, export it as an `.xlsx` workbook with one sheet per chapter. Each sheet needs a `Japanese` column and an `English…` column. These columns are optional: `Speaker (JP)` / `Speaker (EN)` / `Speaker tag`, `File` / `Script` (scene), `Section`, `Kind`, `Notes`. Then run:
+
+```bash
+pip install openpyxl
+python scripts/import-script-xlsx.py "My VN script.xlsx" --vid v12345 --id my-vn --title "My VN" --release r123456
+git add site/scripts && git commit -m "Add My VN script" && git push
+```
+
+The importer writes `site/scripts/<id>/` (an outline plus one JSON file per chapter) and registers the script in `site/scripts/index.json`. Running it again with the same `--id` replaces that script.
+
+---
+
 ## Optional: VNDB.org Userscript
 
 If you also want MTL search directly inside `https://vndb.org/v`, [`vndb-mtl-search.user.js`](./vndb-mtl-search.user.js) is included in this repository. Once your GitHub Pages site is live, you can point the userscript's **Index & Sync → Option 2** URL to:
