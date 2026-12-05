@@ -312,6 +312,16 @@
     return LANG_NAMES[code] || code.toUpperCase();
   }
 
+  // URL-driven view settings back to their defaults (admin mode is left alone)
+  function resetViewState() {
+    Object.assign(state, {
+      q: '', lang: 'en', model: 'any', minYear: 0, scope: 'all', reltype: 'any',
+      length: 'any', platform: 'any', minRating: 0, minVotes: 0, sort: 'mtl_date',
+      view: 'grid', includeTags: [], excludeTags: [], tagMode: 'and', tagSpoil: 0,
+      tagInherit: true, page: 1,
+    });
+  }
+
   function readUrlState() {
     const p = new URLSearchParams(location.search);
     if (p.has('q')) state.q = p.get('q') || '';
@@ -2422,6 +2432,32 @@
         }
       });
     }
+
+    // Logo = home. Ctrl/middle-click opens a fresh tab (plain link); a normal click resets in place
+    // and pushes a history entry so Back returns to the previous filters.
+    const brandHome = document.getElementById('brand-home');
+    const homeHref = () => (state.adminMode ? '?admin=1' : location.pathname);
+    brandHome.addEventListener('pointerenter', () => brandHome.setAttribute('href', homeHref()));
+    brandHome.addEventListener('focus', () => brandHome.setAttribute('href', homeHref()));
+    brandHome.addEventListener('click', (event) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        brandHome.setAttribute('href', homeHref());
+        return;
+      }
+      event.preventDefault();
+      if (state.tbOpen) closeTagBrowser();
+      history.pushState(null, '', location.pathname + location.search);
+      resetViewState();
+      syncControlsFromState();
+      applyFilters(true);
+      window.scrollTo({ top: 0 });
+    });
+    window.addEventListener('popstate', () => {
+      resetViewState();
+      readUrlState();
+      syncControlsFromState();
+      applyFilters(false);
+    });
 
     el.resetBtn.addEventListener('click', () => {
       state.q = '';
