@@ -546,6 +546,54 @@ select:focus,
   font-size: 13px;
 }
 
+/* On/off filter chips under the dropdowns */
+.quick-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px 0 11px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--color-input-bg);
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.toggle-chip:hover {
+  background: var(--color-item-hover);
+}
+.toggle-chip .chip-check {
+  opacity: 0.35;
+  transition: opacity 0.15s ease;
+}
+.toggle-chip[aria-pressed='true'] {
+  background: var(--color-primary-tint);
+  border-color: transparent;
+  color: var(--color-primary);
+}
+.toggle-chip[aria-pressed='true']:hover {
+  background: var(--color-primary-opacity-hover);
+}
+.toggle-chip[aria-pressed='true'] .chip-check {
+  opacity: 1;
+}
+.toggle-chip:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
 /* ==========================================================================
    Tags Row & Glass Autocomplete
    ========================================================================== */
