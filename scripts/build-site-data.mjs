@@ -627,9 +627,10 @@ async function main() {
 
       if (rtype === 'complete') relIsComplete.set(rid, true);
 
-      // Human languages on this release (only count complete/partial, skip trial-only if possible)
+      // Human languages on this release. Only complete releases count: a partial human TL may
+      // never be finished, so it shouldn't hide the VN from "MTL-only" or mark it "Human + MTL".
       const hLangs = humanReleaseLangs.get(rid);
-      if (hLangs && rtype !== 'trial') {
+      if (hLangs && rtype === 'complete') {
         let set = vnHumanLangs.get(vid);
         if (!set) {
           set = new Set();
