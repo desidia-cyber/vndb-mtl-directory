@@ -1,6 +1,41 @@
 {
  "scripts": [
   {
+   "id": "mao-albatross-koukairoku",
+   "vid": "v3883",
+   "title": "Albatross Koukairoku",
+   "url": "https://mao-tls.github.io/albatross-koukairoku/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-black-sheep-town",
+   "vid": "v21069",
+   "title": "BLACK SHEEP TOWN",
+   "url": "https://mao-tls.github.io/black-sheep-town/script.html",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-cross-channel",
+   "vid": "v66",
+   "title": "CROSS†CHANNEL",
+   "url": "https://mao-tls.github.io/cross-channel/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-fate-stay-night",
+   "vid": "v11",
+   "title": "Fate/stay night",
+   "url": "https://mao-tls.github.io/fate-stay-night/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-mahoyo",
+   "vid": "v777",
+   "title": "Mahoutsukai no Yoru",
+   "url": "https://mao-tls.github.io/mahoyo/script/",
+   "source": "MAO Translations"
+  },
+  {
    "id": "murder-mystery-paradox",
    "vid": "v44202",
    "title": "Murder Mystery Paradox",
@@ -12,6 +47,27 @@
    "chapters": 16
   },
   {
+   "id": "mao-oretsuba",
+   "vid": "v1141",
+   "title": "Ore-tachi ni Tsubasa wa Nai",
+   "url": "https://mao-tls.github.io/oretsuba/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-saihate-no-ima",
+   "vid": "v1278",
+   "title": "Saihate no Ima",
+   "url": "https://mao-tls.github.io/saihate-no-ima/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-sakura-no-uta",
+   "vid": "v562",
+   "title": "Sakura no Uta",
+   "url": "https://mao-tls.github.io/sakura-no-uta/script/",
+   "source": "MAO Translations"
+  },
+  {
    "id": "sapphism-no-gensou",
    "vid": "v494",
    "title": "Sapphism no Gensou",
@@ -21,6 +77,34 @@
    "note": "The game script stores speakers as numeric ids, so speakers are shown as #17, #18, … rather than by name.",
    "lines": 43760,
    "chapters": 8
+  },
+  {
+   "id": "mao-tsukihime",
+   "vid": "v7",
+   "title": "Tsukihime",
+   "url": "https://mao-tls.github.io/tsukihime/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-umineko-v2153",
+   "vid": "v2153",
+   "title": "Umineko no Naku Koro ni (Answer Arcs)",
+   "url": "https://mao-tls.github.io/umineko/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-umineko-v24",
+   "vid": "v24",
+   "title": "Umineko no Naku Koro ni (Question Arcs)",
+   "url": "https://mao-tls.github.io/umineko/script/",
+   "source": "MAO Translations"
+  },
+  {
+   "id": "mao-white-album-2",
+   "vid": "v7771",
+   "title": "WHITE ALBUM 2",
+   "url": "https://mao-tls.github.io/white-album-2/script/",
+   "source": "MAO Translations"
   }
  ]
 }

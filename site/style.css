@@ -1708,6 +1708,14 @@ select:focus,
 .pill-script:hover {
   background: var(--color-primary-opacity-hover);
 }
+a.pill-script,
+a.pill-script:hover {
+  text-decoration: none;
+}
+.pill-ext {
+  margin-left: -1px;
+  opacity: 0.75;
+}
 .pill-script-sm {
   margin-top: 4px;
   font-size: 11px;
