@@ -69,6 +69,12 @@ git add site/scripts && git commit -m "Add My VN script" && git push
 
 The importer writes `site/scripts/<id>/` (an outline plus the scenes in ~96 KB chunk files, so the reader downloads only the scene being read) and registers the script in `site/scripts/index.json`. Running it again with the same `--id` replaces that script; `--from-json` re-chunks an already imported script without the workbook.
 
+Scripts already published elsewhere are linked rather than hosted. For example, the [MAO Translations](https://mao-tls.github.io/) titles (Umineko, Tsukihime, Fate/stay night, WHITE ALBUM 2, …) are listed in `site/scripts/index.json` with a `url` pointing to MAO's own side-by-side script page. Their cards show the same **JP ⇄ EN script** pill with a small ↗, and it opens MAO's reader in a new tab. To add one, append an entry like this:
+
+```json
+{ "id": "mao-tsukihime", "vid": "v7", "title": "Tsukihime", "url": "https://mao-tls.github.io/tsukihime/script/", "source": "MAO Translations" }
+```
+
 ---
 
 ## Optional: VNDB.org Userscript

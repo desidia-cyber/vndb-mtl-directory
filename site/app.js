@@ -285,6 +285,21 @@
     return `https://t.vndb.org/${noThumb ? 'cv' : 'cv.t'}/${dir}/${num}.jpg`;
   }
 
+  // Scripts hosted elsewhere (e.g. MAO Translations) link out instead of opening the built-in reader
+  const EXT_ARROW = `<svg class="pill-ext" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>`;
+
+  function externalScriptTitle(script) {
+    return `Read the Japanese and English script side by side on ${script.source || 'the translators\u2019 site'} (opens in a new tab)`;
+  }
+
+  function scriptPillSm(script) {
+    if (!script) return '';
+    if (script.url) {
+      return `<a class="pill pill-script pill-script-sm" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(externalScriptTitle(script))}">JP ⇄ EN script${EXT_ARROW}</a>`;
+    }
+    return `<button type="button" class="pill pill-script pill-script-sm" data-script="${esc(script.id)}">JP ⇄ EN script</button>`;
+  }
+
   // Safety net: if a thumbnail is missing, fall back to the full-size cover once
   function coverFallback(event) {
     const img = event.target;
@@ -931,12 +946,18 @@
         const lenHtml = vn.len && LENGTH_LABELS[vn.len] ? `<span class="pill">${LENGTH_LABELS[vn.len]}</span>` : '';
         const dateHtml = vn.rel ? `<span class="pill">${formatIntDate(vn.rel)}</span>` : '';
         const script = state.scriptsByVid.get(vn.id);
-        const scriptHtml = script
-          ? `<button type="button" class="pill pill-script" data-script="${esc(script.id)}" title="Read the Japanese and English script side by side (${script.lines.toLocaleString()} lines)">
-               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>
+        const scriptIcon = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>`;
+        const scriptHtml = !script
+          ? ''
+          : script.url
+          ? `<a class="pill pill-script" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(externalScriptTitle(script))}">
+               ${scriptIcon}
+               JP ⇄ EN script${EXT_ARROW}
+             </a>`
+          : `<button type="button" class="pill pill-script" data-script="${esc(script.id)}" title="Read the Japanese and English script side by side (${script.lines.toLocaleString()} lines)">
+               ${scriptIcon}
                JP ⇄ EN script
-             </button>`
-          : '';
+             </button>`;
 
         const tagsHtml = (vn.tg || [])
           .slice(0, 7)
@@ -1121,11 +1142,7 @@
             <td>
               <a href="https://vndb.org/${esc(vn.id)}" target="_blank" rel="noopener" style="font-weight:600">${esc(vn.t)}</a>
               ${vn.ot ? `<div style="font-size:11px;color:var(--muted)">${esc(vn.ot)}</div>` : ''}
-              ${
-                state.scriptsByVid.has(vn.id)
-                  ? `<button type="button" class="pill pill-script pill-script-sm" data-script="${esc(state.scriptsByVid.get(vn.id).id)}">JP ⇄ EN script</button>`
-                  : ''
-              }
+              ${scriptPillSm(state.scriptsByVid.get(vn.id))}
             </td>
             <td>${vn.r > 0 ? `<strong>${(vn.r / 100).toFixed(2)}</strong> <span style="color:var(--muted)">(${vn.vc})</span>` : '—'}</td>
             <td>${vn.len && LENGTH_LABELS[vn.len] ? LENGTH_LABELS[vn.len].split(' ')[0] : '—'}</td>
@@ -2190,6 +2207,11 @@
     async function open(id, pos = {}) {
       const entry = byId.get(id);
       if (!entry) return;
+      if (entry.url) {
+        // externally hosted script (old #script= links): hand over to the translators' site
+        location.assign(entry.url);
+        return;
+      }
       const x = nodes();
       r.entry = entry;
       r.query = '';
