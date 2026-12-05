@@ -24,7 +24,7 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
 - **Language selector**: Defaults to English (`en`), with every MTL language on VNDB and live VN counts.
 - **MTL-Only filter**: Isolate VNs whose *only* translation in that language is MTL (no complete human translation exists yet; partial human TLs don't count, since they may never be finished).
 - **Released only by default**: Announced MTL releases with a future or TBA date are hidden, so they don't crowd the top of the list. Turn off **Already released only** to see them.
-- **Rich filters**: Release type (whole game translated / patch / ready-to-play game / fan-made / official), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
+- **Rich filters**: Release type (complete / patch / standalone / fan / official translation), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
 - **Grid & Table views**, **NSFW cover blur** (on by default, click any cover to reveal), and **shareable URL filters**.
 - **Fast on slow connections (even 2G)**: the first page of results comes from a ~13 KB snapshot (`data/first.json`) and shows in a few seconds, while the full catalog streams in behind it with a progress readout. Covers use VNDB's 256px thumbnails, tag descriptions load last, and a service worker makes repeat visits instant and lets the site work offline.
 
@@ -70,11 +70,13 @@ git add site/scripts && git commit -m "Add My VN script" && git push
 
 The importer writes `site/scripts/<id>/` (an outline plus the scenes in ~96 KB chunk files, so the reader downloads only the scene being read) and registers the script in `site/scripts/index.json`. Running it again with the same `--id` replaces that script; `--from-json` re-chunks an already imported script without the workbook.
 
-Scripts already published elsewhere are linked rather than hosted. For example, the [MAO Translations](https://mao-tls.github.io/) titles (Umineko, Tsukihime, Fate/stay night, WHITE ALBUM 2, …) are listed in `site/scripts/index.json` with a `url` pointing to MAO's own side-by-side script page. Their cards show the same **JP ⇄ EN script** pill with a small ↗, and it opens MAO's reader in a new tab. To add one, append an entry like this:
+Scripts already published elsewhere are linked rather than hosted. For example, the [MAO Translations](https://mao-tls.github.io/) titles (Umineko, Tsukihime, Fate/stay night, WHITE ALBUM 2, …) are listed in `site/scripts/index.json` with a `url` pointing to MAO's own side-by-side script page. Their cards show the same **JP ⇄ EN script** pill, labelled with the site it opens (e.g. "· MAO Translations ↗"), and it opens that site in a new tab. To add one, append an entry like this:
 
 ```json
-{ "id": "mao-tsukihime", "vid": "v7", "title": "Tsukihime", "url": "https://mao-tls.github.io/tsukihime/script/", "source": "MAO Translations" }
+{ "id": "mao-tsukihime", "vid": "v7", "title": "Tsukihime", "releases": ["r162896"], "url": "https://mao-tls.github.io/tsukihime/script/", "source": "MAO Translations" }
 ```
+
+`releases` names the VNDB release(s) whose English the script uses; that release's row on the card gets a **Script** marker, so it's clear which translation the comparison is for. A VN can have several scripts (each gets its own pill).
 
 ---
 

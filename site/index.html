@@ -144,19 +144,13 @@
 
         <label class="filter-group">
           <span>Release Type</span>
-          <select id="f-reltype" class="tg-select" title="Filter by how much of the game is translated, how it's distributed, and who made it">
+          <select id="f-reltype" class="tg-select">
             <option value="any">Any MTL release</option>
-            <optgroup label="How much is translated">
-              <option value="complete">Whole game translated</option>
-            </optgroup>
-            <optgroup label="How you get it">
-              <option value="patch">Patch (apply to your own copy)</option>
-              <option value="full">Ready-to-play game (no patching)</option>
-            </optgroup>
-            <optgroup label="Who made it">
-              <option value="unofficial">Fan-made translation</option>
-              <option value="official">Official, by the publisher</option>
-            </optgroup>
+            <option value="complete">Complete translation (not partial)</option>
+            <option value="patch">Patch</option>
+            <option value="full">Standalone (no patching needed)</option>
+            <option value="unofficial">Fan translation</option>
+            <option value="official">Official translation</option>
           </select>
         </label>
 

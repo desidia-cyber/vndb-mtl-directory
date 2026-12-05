@@ -1786,7 +1786,78 @@ a.pill-script:hover {
 }
 .pill-script-sm {
   margin-top: 4px;
+  margin-right: 4px;
   font-size: 11px;
+}
+/* Where an external script opens, e.g. "MAO Translations" */
+.pill-src {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.pill-src::before {
+  content: '·';
+  margin: 0 4px 0 1px;
+}
+
+/* Marker on the release row whose English the script uses */
+.rel-script {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 7px;
+  border-radius: var(--radius-pill);
+  border: none;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--color-primary-tint);
+  color: var(--color-primary);
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.rel-script svg:first-child {
+  width: 12px;
+  height: 12px;
+}
+.rel-script:hover {
+  background: var(--color-primary-opacity-hover);
+  text-decoration: none;
+}
+
+/* Releases beyond the first three, expanded in place */
+.rel-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.rel-extra[hidden] {
+  display: none;
+}
+.rel-more-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 0 -6px;
+  padding: 3px 8px;
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--color-primary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.rel-more-btn:hover {
+  background: var(--color-primary-tint);
+}
+.rel-more-btn:focus-visible,
+.rel-script:focus-visible,
+.pill-script:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 body.sr-open {

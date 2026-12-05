@@ -113,7 +113,8 @@
     tbHideEmpty: true,
     adminMode: false,
     adminDrafts: {},
-    scriptsByVid: new Map(),
+    scriptsByVid: new Map(), // vid -> [script, ...]
+    scriptsByRid: new Map(), // release id -> [script, ...] (the translation each script compares)
   };
 
   const el = {
@@ -292,16 +293,45 @@
   // Scripts hosted elsewhere (e.g. MAO Translations) link out instead of opening the built-in reader
   const EXT_ARROW = `<svg class="pill-ext" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>`;
 
-  function externalScriptTitle(script) {
-    return `Read the Japanese and English script side by side on ${script.source || 'the translators\u2019 site'} (opens in a new tab)`;
+  const SCRIPT_ICON = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>`;
+
+  // Tooltip that says exactly which English translation a script compares and where it opens
+  function scriptTitle(script) {
+    const rels = (script.releases || []).join(', ');
+    const which = rels ? ` from release ${rels}` : '';
+    if (script.url) {
+      return `Japanese and English${which} side by side, on ${script.source || 'the translators\u2019 site'}. Opens in a new tab.`;
+    }
+    const lines = script.lines ? ` (${script.lines.toLocaleString()} lines)` : '';
+    return `Japanese and English${which} side by side${lines}. Opens the reader on this page.`;
   }
 
-  function scriptPillSm(script) {
-    if (!script) return '';
-    if (script.url) {
-      return `<a class="pill pill-script pill-script-sm" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(externalScriptTitle(script))}">JP ⇄ EN script${EXT_ARROW}</a>`;
-    }
-    return `<button type="button" class="pill pill-script pill-script-sm" data-script="${esc(script.id)}">JP ⇄ EN script</button>`;
+  // One pill per script. External ones name the site they open; in-site ones open the reader.
+  function scriptPill(script, cls = '') {
+    const label = script.url
+      ? `JP ⇄ EN script<span class="pill-src">${esc(script.source || 'external')}</span>${EXT_ARROW}`
+      : 'JP ⇄ EN script';
+    const icon = cls ? '' : SCRIPT_ICON;
+    return script.url
+      ? `<a class="pill pill-script ${cls}" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(scriptTitle(script))}">${icon}${label}</a>`
+      : `<button type="button" class="pill pill-script ${cls}" data-script="${esc(script.id)}" title="${esc(scriptTitle(script))}">${icon}${label}</button>`;
+  }
+
+  function scriptPillSm(scripts) {
+    return (scripts || []).map((sc) => scriptPill(sc, 'pill-script-sm')).join('');
+  }
+
+  // Small marker on the release row whose English a script compares
+  // (one release can cover several VNs, e.g. Umineko's arcs, so keep only this VN's scripts)
+  function releaseScriptChips(rid, vid) {
+    return (state.scriptsByRid.get(rid) || [])
+      .filter((sc) => sc.vid === vid)
+      .map((sc) =>
+        sc.url
+          ? `<a class="rel-script" href="${esc(sc.url)}" target="_blank" rel="noopener" title="${esc(scriptTitle(sc))}">${SCRIPT_ICON}Script${EXT_ARROW}</a>`
+          : `<button type="button" class="rel-script" data-script="${esc(sc.id)}" title="${esc(scriptTitle(sc))}">${SCRIPT_ICON}Script</button>`
+      )
+      .join('');
   }
 
   // Safety net: if a thumbnail is missing, fall back to the full-size cover once
@@ -984,19 +1014,7 @@
 
         const lenHtml = vn.len && LENGTH_LABELS[vn.len] ? `<span class="pill">${LENGTH_LABELS[vn.len]}</span>` : '';
         const dateHtml = vn.rel ? `<span class="pill">${formatIntDate(vn.rel)}</span>` : '';
-        const script = state.scriptsByVid.get(vn.id);
-        const scriptIcon = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>`;
-        const scriptHtml = !script
-          ? ''
-          : script.url
-          ? `<a class="pill pill-script" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(externalScriptTitle(script))}">
-               ${scriptIcon}
-               JP ⇄ EN script${EXT_ARROW}
-             </a>`
-          : `<button type="button" class="pill pill-script" data-script="${esc(script.id)}" title="Read the Japanese and English script side by side (${script.lines.toLocaleString()} lines)">
-               ${scriptIcon}
-               JP ⇄ EN script
-             </button>`;
+        const scriptHtml = (state.scriptsByVid.get(vn.id) || []).map((sc) => scriptPill(sc)).join('');
 
         const tagsHtml = (vn.tg || [])
           .slice(0, 7)
@@ -1007,8 +1025,7 @@
           })
           .join('');
 
-        const releasesHtml = (mtl.r || [])
-          .slice(0, 3)
+        const relHtml = (mtl.r || [])
           .map((rel) => {
             const flags = [
               state.lang === 'all' ? rel.lang.toUpperCase() : '',
@@ -1026,6 +1043,7 @@
               )
               .join('');
 
+            const relScript = releaseScriptChips(rel.rid, vn.id);
             const adminBtn = state.adminMode
               ? `<button type="button" class="admin-tag-btn" data-rid="${esc(rel.rid)}" data-cur="${esc((rel.models || []).join(', '))}">${rel.models.length ? '✎ Edit' : '+ Model'}</button>`
               : '';
@@ -1041,15 +1059,18 @@
                     <span>${formatIntDate(rel.date)}</span>
                   </span>
                 </div>
-                ${modelBadges || adminBtn ? `<div class="rel-models">${modelBadges}${adminBtn}</div>` : ''}
+                ${modelBadges || adminBtn || relScript ? `<div class="rel-models">${relScript}${modelBadges}${adminBtn}</div>` : ''}
               </div>
             `;
-          })
-          .join('');
+          });
 
-        const moreCount = Math.max(0, (mtl.r || []).length - 3);
+        // First 3 releases are shown; the rest expand in place
+        const SHOWN_RELS = 3;
+        const moreCount = Math.max(0, relHtml.length - SHOWN_RELS);
+        const releasesHtml = relHtml.slice(0, SHOWN_RELS).join('');
         const moreHtml = moreCount
-          ? `<div class="rel-item" style="color:var(--muted);font-size:11px">+ ${moreCount} more MTL release${moreCount > 1 ? 's' : ''} on VNDB</div>`
+          ? `<div class="rel-extra" hidden>${relHtml.slice(SHOWN_RELS).join('')}</div>
+             <button type="button" class="rel-more-btn" aria-expanded="false" data-more="${moreCount}">${moreLabel(moreCount, false)}</button>`
           : '';
 
         return `
@@ -1102,7 +1123,22 @@
       });
     });
 
+    el.container.querySelectorAll('.rel-more-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const extra = btn.previousElementSibling;
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        extra.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+        btn.innerHTML = moreLabel(Number(btn.dataset.more), open);
+      });
+    });
+
     wireModelAndAdminButtons();
+  }
+
+  function moreLabel(n, open) {
+    const chev = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${open ? 'm6 15 6-6 6 6' : 'm6 9 6 6 6-6'}"></path></svg>`;
+    return open ? `${chev}Show fewer releases` : `${chev}Show ${n} more MTL release${n > 1 ? 's' : ''}`;
   }
 
   function wireModelAndAdminButtons() {
@@ -1815,10 +1851,13 @@
     function setIndex(list) {
       byId.clear();
       state.scriptsByVid = new Map();
+      state.scriptsByRid = new Map();
+      const push = (map, key, s) => (map.get(key) || map.set(key, []).get(key)).push(s);
       for (const s of list || []) {
         if (!s || !s.id || !s.vid) continue;
         byId.set(s.id, s);
-        state.scriptsByVid.set(s.vid, s);
+        push(state.scriptsByVid, s.vid, s);
+        for (const rid of s.releases || []) push(state.scriptsByRid, rid, s);
       }
     }
 
