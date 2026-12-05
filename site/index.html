@@ -115,6 +115,7 @@
             <option value="all">All MTL VNs</option>
             <option value="mtl-only">MTL-Only (No human TL)</option>
             <option value="has-human">Also has Human TL</option>
+            <option value="has-script">Has JP ⇄ EN script</option>
           </select>
         </label>
 
@@ -328,6 +329,76 @@
           <button type="button" id="tb-done" class="btn-primary">Show matching VNs</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <div id="script-reader" class="modal-backdrop sr-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sr-title">
+    <div class="sr-panel">
+      <header class="sr-header">
+        <img id="sr-cover" class="sr-cover hidden" alt="" referrerpolicy="no-referrer" />
+        <div class="sr-head-text">
+          <p class="sr-eyebrow">Japanese ⇄ English script</p>
+          <h2 id="sr-title"></h2>
+          <div id="sr-sub" class="sr-sub"></div>
+        </div>
+        <button type="button" id="sr-close" class="round-icon-btn modal-close-btn" aria-label="Close script reader">&times;</button>
+      </header>
+
+      <div class="sr-controls">
+        <label class="sr-control">
+          <span>Chapter</span>
+          <select id="sr-chapter" class="tg-select"></select>
+        </label>
+        <div class="sr-control sr-control-grow">
+          <label for="sr-section">Scene</label>
+          <div class="sr-picker">
+            <button type="button" id="sr-prev" class="round-icon-btn sr-step" aria-label="Previous scene" title="Previous scene (←)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg>
+            </button>
+            <select id="sr-section" class="tg-select"></select>
+            <button type="button" id="sr-next" class="round-icon-btn sr-step" aria-label="Next scene" title="Next scene (→)">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+            </button>
+          </div>
+        </div>
+        <div class="sr-control sr-control-search">
+          <label for="sr-search">Search</label>
+          <div class="tb-search-wrap">
+            <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+            <input type="search" id="sr-search" placeholder="Japanese, English or speaker…" autocomplete="off" />
+          </div>
+        </div>
+        <div class="sr-control">
+          <span>Search in</span>
+          <div class="view-toggle" role="group" aria-label="Search scope">
+            <button type="button" data-sr-scope="section" class="active">This scene</button>
+            <button type="button" data-sr-scope="all">Whole script</button>
+          </div>
+        </div>
+        <div class="sr-control sr-control-layout">
+          <span>Layout</span>
+          <div class="view-toggle" role="group" aria-label="Layout">
+            <button type="button" data-sr-layout="side" class="active">Side by side</button>
+            <button type="button" data-sr-layout="stack">Stacked</button>
+          </div>
+        </div>
+        <div class="sr-control">
+          <span>Line breaks</span>
+          <div class="view-toggle" role="group" aria-label="Line breaks">
+            <button type="button" data-sr-wrap="reflow" class="active" title="Join the game's hard-wrapped lines into flowing text">Reflow</button>
+            <button type="button" data-sr-wrap="game" title="Show line breaks exactly as in the game's text box">As in game</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sr-columns" aria-hidden="true">
+        <span></span><span>Japanese</span><span>English</span>
+      </div>
+      <div id="sr-body" class="sr-body"></div>
+      <div id="sr-status" class="sr-status" role="status" aria-live="polite"></div>
     </div>
   </div>
 

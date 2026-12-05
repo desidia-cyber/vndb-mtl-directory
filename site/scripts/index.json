@@ -1,0 +1,26 @@
+{
+ "scripts": [
+  {
+   "id": "murder-mystery-paradox",
+   "vid": "v44202",
+   "title": "Murder Mystery Paradox",
+   "releases": [
+    "r166360"
+   ],
+   "note": "",
+   "lines": 15539,
+   "chapters": 16
+  },
+  {
+   "id": "sapphism-no-gensou",
+   "vid": "v494",
+   "title": "Sapphism no Gensou",
+   "releases": [
+    "r164238"
+   ],
+   "note": "The game script stores speakers as numeric ids, so speakers are shown as #17, #18, … rather than by name.",
+   "lines": 43760,
+   "chapters": 8
+  }
+ ]
+}
