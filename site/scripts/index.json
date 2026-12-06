@@ -37,6 +37,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "amakano-second-season",
+   "vid": "v17843",
+   "title": "Amakano ~Second Season~",
+   "releases": [
+    "r113989"
+   ],
+   "note": "",
+   "lines": 69979,
+   "chapters": 15,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "anthurium",
+   "vid": "v67527",
+   "title": "Anthurium -i entrust to you-",
+   "releases": [
+    "r171245"
+   ],
+   "note": "",
+   "lines": 5098,
+   "chapters": 25,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
    "id": "mao-black-sheep-town",
    "vid": "v21069",
    "title": "BLACK SHEEP TOWN",
@@ -47,6 +73,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "candy-girl",
+   "vid": "v3911",
+   "title": "CANDY GIRL",
+   "releases": [
+    "r171696"
+   ],
+   "note": "",
+   "lines": 4698,
+   "chapters": 4,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
    "id": "mao-cross-channel",
    "vid": "v66",
    "title": "CROSS†CHANNEL",
@@ -55,6 +94,32 @@
    ],
    "url": "https://mao-tls.github.io/cross-channel/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "cross-channel-opus",
+   "vid": "v66",
+   "title": "CROSS†CHANNEL ~FINAL COMPLETE~ (Opus 5.5)",
+   "releases": [
+    "r171199"
+   ],
+   "note": "Opus 5.5 translation",
+   "lines": 53940,
+   "chapters": 8,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "dimension-totsu-lovers",
+   "vid": "v60663",
+   "title": "Dimension Totsu Lovers!!",
+   "releases": [
+    "r161462"
+   ],
+   "note": "",
+   "lines": 39849,
+   "chapters": 8,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "erewhon",
@@ -70,6 +135,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "extravaganza-mushigurui-hen",
+   "vid": "v19128",
+   "title": "Extravaganza ~Mushigurui Hen~",
+   "releases": [
+    "r170813"
+   ],
+   "note": "Lines with no clear Japanese/English pair are listed separately so they do not shift the alignment",
+   "lines": 13140,
+   "chapters": 9,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "fairytale-requiem",
+   "vid": "v16796",
+   "title": "Fairytale Requiem",
+   "releases": [
+    "r165041"
+   ],
+   "note": "",
+   "lines": 20204,
+   "chapters": 12,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
    "id": "mao-fate-stay-night",
    "vid": "v11",
    "title": "Fate/stay night",
@@ -78,6 +169,108 @@
    ],
    "url": "https://mao-tls.github.io/fate-stay-night/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "hanachirutani-sanjinkou",
+   "vid": "v7661",
+   "title": "Hanachirutani Sanjinkou",
+   "releases": [],
+   "note": "",
+   "lines": 8667,
+   "chapters": 7,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "horobi-kuchiru-sekai",
+   "vid": "v12728",
+   "title": "Horobi Kuchiru Sekai ni Tsuioku no Hanataba o",
+   "releases": [
+    "r170073"
+   ],
+   "note": "",
+   "lines": 34592,
+   "chapters": 13,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "hoshizora-no-babylon",
+   "vid": "v16951",
+   "title": "Hoshizora no Babylon -Semarikuru Cosmic Sukebe Onee-sans-",
+   "releases": [
+    "r169412"
+   ],
+   "note": "",
+   "lines": 28136,
+   "chapters": 24,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "starry-sky-railway",
+   "vid": "v28297",
+   "title": "Hoshizora Tetsudou to Shiro no Tabi",
+   "releases": [
+    "r167760"
+   ],
+   "note": "",
+   "lines": 13774,
+   "chapters": 17,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "itsusora",
+   "vid": "v23",
+   "title": "Itsuka, Todoku, Ano Sora ni.",
+   "releases": [
+    "r168424"
+   ],
+   "note": "",
+   "lines": 32825,
+   "chapters": 10,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "jqv",
+   "vid": "v10575",
+   "title": "J.Q.V Jinrui Kyuusai-bu ~With love from isotope~",
+   "releases": [
+    "r170978"
+   ],
+   "note": "",
+   "lines": 46203,
+   "chapters": 12,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "kagerou-touryuuki",
+   "vid": "v835",
+   "title": "Kagerou Touryuuki",
+   "releases": [
+    "r168785"
+   ],
+   "note": "",
+   "lines": 11837,
+   "chapters": 6,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "kira-kira",
+   "vid": "v414",
+   "title": "Kira Kira",
+   "releases": [
+    "r168740"
+   ],
+   "note": "10 lines have no English text and 1 line exists only in the translation",
+   "lines": 34263,
+   "chapters": 9,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "kisaku",
@@ -89,6 +282,19 @@
    "note": "Machine translation, unedited. Most English is from the released full-English build; about 8,000 lines keep the earlier GPT-6 Astra draft.",
    "lines": 73394,
    "chapters": 19,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "kyojintachi",
+   "vid": "v19216",
+   "title": "Kyojin-tachi",
+   "releases": [
+    "r168741"
+   ],
+   "note": "",
+   "lines": 15927,
+   "chapters": 12,
    "added": "2026-12-06",
    "updated": "2026-12-06"
   },
@@ -175,6 +381,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "sakura-no-mori-dreamers-2",
+   "vid": "v20264",
+   "title": "Sakura no Mori † Dreamers 2",
+   "releases": [
+    "r167656"
+   ],
+   "note": "",
+   "lines": 19707,
+   "chapters": 20,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
    "id": "mao-sakura-no-uta",
    "vid": "v562",
    "title": "Sakura no Uta",
@@ -211,6 +430,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "shinju-no-yakata",
+   "vid": "v1319",
+   "title": "Shinju no Yakata",
+   "releases": [
+    "r171509"
+   ],
+   "note": "",
+   "lines": 16049,
+   "chapters": 8,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "muramasa-shokuzai-hen",
+   "vid": "v19151",
+   "title": "Soukou Akki Muramasa: Shokuzai Hen",
+   "releases": [
+    "r166423"
+   ],
+   "note": "",
+   "lines": 1227,
+   "chapters": 19,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
    "id": "mao-tsukihime",
    "vid": "v7",
    "title": "Tsukihime",
@@ -219,6 +464,30 @@
    ],
    "url": "https://mao-tls.github.io/tsukihime/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "tsukikage-astra",
+   "vid": "v19964",
+   "title": "Tsukikage no Simulacre (GPT 6 Astra)",
+   "releases": [
+    "r167504"
+   ],
+   "note": "GPT 6 Astra translation; 3 Japanese lines have no English counterpart",
+   "lines": 13797,
+   "chapters": 6,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
+  },
+  {
+   "id": "tsukikage-opus",
+   "vid": "v19964",
+   "title": "Tsukikage no Simulacre (Opus 5.5)",
+   "releases": [],
+   "note": "Opus 5.5 translation",
+   "lines": 13806,
+   "chapters": 6,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-umineko-v2153",
@@ -249,6 +518,19 @@
    ],
    "url": "https://mao-tls.github.io/white-album-2/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "youkashi-no-haitokuai",
+   "vid": "v65974",
+   "title": "Youkashi no Haitokuai ~Junshin Tenshi wa Dakarete Iromeku~",
+   "releases": [
+    "r171356"
+   ],
+   "note": "",
+   "lines": 3597,
+   "chapters": 24,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   }
  ]
 }
