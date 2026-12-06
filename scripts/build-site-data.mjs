@@ -495,10 +495,19 @@ function readHeaderMap(dumpDir, tableName) {
   return map;
 }
 
+let dumpDate = null;
+
 function downloadAndExtractTables(workDir) {
   const archivePath = path.join(workDir, 'vndb-db-latest.tar.zst');
   console.log(`Downloading ${DUMP_URL} ...`);
-  execFileSync('curl', ['-fsSL', '-o', archivePath, DUMP_URL], { stdio: 'inherit' });
+  // "latest" redirects to vndb-db-YYYY-MM-DD.tar.zst; remember that date
+  const finalUrl = execFileSync(
+    'curl',
+    ['-fsSL', '-o', archivePath, '-w', '%{url_effective}', DUMP_URL],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
+  );
+  const dm = /(\d{4}-\d{2}-\d{2})\.tar\.zst/.exec(finalUrl);
+  if (dm) dumpDate = dm[1];
 
   const tables = [
     'releases_titles',
@@ -1071,6 +1080,7 @@ async function main() {
     const catalogPath = path.join(outDir, 'catalog.json');
     const catalogPayload = {
       updatedAt,
+      dumpDate,
       source: 'vndb-db-latest.tar.zst',
       stats: {
         totalVns: vnsOut.length,

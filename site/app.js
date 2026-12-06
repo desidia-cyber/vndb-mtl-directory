@@ -2696,7 +2696,8 @@
       for (const pl of vn.pl || []) platCounts[pl] = (platCounts[pl] || 0) + 1;
     }
     const updatedDate = catalog.updatedAt ? new Date(catalog.updatedAt).toISOString().slice(0, 10) : 'unknown';
-    el.dbStatus.textContent = `${state.vns.length.toLocaleString()} MTL VNs · Updated ${updatedDate}`;
+    el.dbStatus.textContent = `${state.vns.length.toLocaleString()} MTL VNs · ${catalog.dumpDate ? `VNDB data from ${catalog.dumpDate}` : `Updated ${updatedDate}`}`;
+    el.dbStatus.title = `Site rebuilt ${updatedDate}${catalog.dumpDate ? `; built from the VNDB database dump of ${catalog.dumpDate}` : ''}`;
 
     populateDropdowns({ stats: catalog.stats, totalVns: state.vns.length, platCounts });
     syncControlsFromState();
