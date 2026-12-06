@@ -2976,13 +2976,3 @@
 
   init();
 })();
-
-// About card: open on the first visit, stay collapsed afterwards.
-(function () {
-  const d = document.getElementById('about-card');
-  if (!d) return;
-  let seen = false;
-  try { seen = localStorage.getItem('aboutSeen') === '1'; } catch (e) {}
-  d.open = !seen;
-  d.addEventListener('toggle', () => { try { localStorage.setItem('aboutSeen', '1'); } catch (e) {} });
-})();
