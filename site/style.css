@@ -2278,19 +2278,19 @@ body.sr-open {
   z-index: 50;
   left: 0;
   right: 0;
-  top: calc(100% + 4px);
+  top: 100%;
   max-height: 320px;
   overflow-y: auto;
   background: var(--color-input-bg);
-  border: 1.5px solid var(--color-primary);
-  border-radius: var(--radius-control);
-  padding: 4px 0;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  border: 1px solid #5a5a5a;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
   min-width: 220px;
 }
 .ms-panel.hidden { display: none; }
-.ms-group { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--color-text); }
-.ms-opt { padding: 5px 10px; font-size: 13px; cursor: pointer; user-select: none; }
-.ms-opt.ms-indent { padding-left: 22px; }
+.ms-group { padding: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--color-text); }
+.ms-opt { padding: 6px 8px; font-size: 13px; cursor: pointer; user-select: none; }
+.ms-opt.ms-indent { padding-left: 24px; }
 .ms-opt:hover { background: #a3cbff; color: #111; }
 .ms-opt.on { background: #a3cbff; color: #111; }
