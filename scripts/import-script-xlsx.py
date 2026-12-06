@@ -265,6 +265,27 @@ def convert(path, script_id):
         if not sections:
             continue
         chapters.append({'name': pretty_chapter(ws.title), 'sheet': ws.title, 'sections': sections})
+
+    # A note repeated on most lines is boilerplate (e.g. which build the English came from):
+    # it adds megabytes and tells the reader nothing line by line, so drop it.
+    counts, total = {}, 0
+    for ch in chapters:
+        for sec in ch['sections']:
+            for l in sec['lines']:
+                if l[0] == 'h':
+                    continue
+                total += 1
+                if len(l) > 5:
+                    counts[l[5]] = counts.get(l[5], 0) + 1
+    boiler = {n for n, c in counts.items() if c > total / 2}
+    for n in boiler:
+        print(f'Dropping note repeated on {counts[n]} of {total} lines: {n[:80]}')
+    if boiler:
+        for ch in chapters:
+            for sec in ch['sections']:
+                for l in sec['lines']:
+                    if len(l) > 5 and l[5] in boiler:
+                        del l[5:]
     return chapters
 
 
