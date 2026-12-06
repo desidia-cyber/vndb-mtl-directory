@@ -67,7 +67,8 @@ async function notify(path) {
 async function staleWhileRevalidate(event, cacheName, key, announce) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(key);
-  const network = fetch(event.request).then(async (resp) => {
+  const netReq = cached && cacheName === DATA ? new Request(event.request.url, { cache: 'no-cache' }) : event.request;
+  const network = fetch(netReq).then(async (resp) => {
     if (resp && resp.ok && resp.type === 'basic' && !resp.redirected) {
       const isNew = cached && changed(cached, resp);
       await cache.put(key, resp.clone());
@@ -101,7 +102,7 @@ self.addEventListener('fetch', (event) => {
   if (rel.startsWith('data/') || rel.startsWith('scripts/')) {
     // Same file regardless of cache-busting query strings
     const key = new Request(url.origin + url.pathname);
-    event.respondWith(staleWhileRevalidate(event, DATA, key, rel.startsWith('data/')));
+    event.respondWith(staleWhileRevalidate(event, DATA, key, true));
     return;
   }
   event.respondWith(staleWhileRevalidate(event, SHELL, req, false));

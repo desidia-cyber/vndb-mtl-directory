@@ -2544,7 +2544,51 @@
       });
     }
 
-    return { setIndex, open, close, isOpen, wire, parseHash };
+    async function refreshUpdated(path) {
+      if (/\/scripts\/index\.json$/.test(path || '')) {
+        try {
+          const j = await fetchJson('scripts/index.json');
+          setIndex((j && j.scripts) || []);
+          if (r.entry) {
+            const fresh = byId.get(r.entry.id);
+            if (fresh) {
+              r.entry = fresh;
+              renderHeader();
+            }
+          }
+        } catch {
+          // ignore transient errors; cached index remains active
+        }
+        return;
+      }
+      const m = (path || '').match(/\/scripts\/([^/]+)\/([^/]+\.json)$/);
+      if (!m) return;
+      const [, id, file] = m;
+      if (file === 'meta.json') {
+        metaCache.delete(id);
+        if (!r.entry || r.entry.id !== id) return;
+        try {
+          r.meta = await loadMeta(r.entry);
+        } catch {
+          return;
+        }
+        r.ch = Math.min(r.ch, r.meta.chapters.length - 1);
+        r.sec = Math.min(r.sec, r.meta.chapters[r.ch].sections.length - 1);
+        renderHeader();
+        fillChapterSelect();
+        fillSectionSelect();
+        if (r.query && r.scope === 'all') await runCorpusSearch();
+        else await renderSection(false);
+        return;
+      }
+      const key = `${id}/${file}`;
+      chapterCache.delete(key);
+      if (!r.entry || r.entry.id !== id || !r.meta) return;
+      if (r.query && r.scope === 'all') await runCorpusSearch();
+      else if (secRef(r.ch, r.sec).file === key) await renderSection(false);
+    }
+
+    return { setIndex, open, close, isOpen, wire, parseHash, refreshUpdated };
   })();
 
   function wireEvents() {
@@ -2893,6 +2937,7 @@
       if (msg.type !== 'data-updated') return;
       if (/\/data\/(catalog|tags)\.json$/.test(msg.path || '')) scheduleDataReload();
       else if (/\/data\/tag-desc\.json$/.test(msg.path || '')) loadTagDescs(true);
+      else if (/\/scripts\/.+\.json$/.test(msg.path || '')) ScriptReader.refreshUpdated(msg.path);
     });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
