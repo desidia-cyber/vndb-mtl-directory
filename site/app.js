@@ -27,6 +27,32 @@
     hu: 'Hungarian',
     ro: 'Romanian',
     nl: 'Dutch',
+    'pt-pt': 'Portuguese (Portugal)',
+    no: 'Norwegian',
+    fi: 'Finnish',
+    sv: 'Swedish',
+    bg: 'Bulgarian',
+    da: 'Danish',
+    el: 'Greek',
+    ms: 'Malay',
+    ga: 'Irish',
+    lv: 'Latvian',
+    ca: 'Catalan',
+    hi: 'Hindi',
+    eu: 'Basque',
+    gl: 'Galician',
+    et: 'Estonian',
+    gd: 'Scottish Gaelic',
+    ta: 'Tamil',
+    la: 'Latin',
+    be: 'Belarusian',
+    he: 'Hebrew',
+    sk: 'Slovak',
+    sl: 'Slovenian',
+    eo: 'Esperanto',
+    bs: 'Bosnian',
+    fa: 'Persian',
+    kk: 'Kazakh',
   };
 
   const LENGTH_LABELS = {
@@ -54,6 +80,32 @@
     n3d: '3DS',
     dos: 'DOS',
     oth: 'Other',
+    dvd: 'DVD Player',
+    bdp: 'Blu-ray Player',
+    mob: 'Mobile (feature phone)',
+    p98: 'PC-98',
+    p88: 'PC-88',
+    x68: 'X68000',
+    vnd: 'VNDS',
+    drc: 'Dreamcast',
+    xb3: 'Xbox 360',
+    xbo: 'Xbox One',
+    ps1: 'PS1',
+    ps5: 'PS5',
+    gba: 'Game Boy Advance',
+    gbc: 'Game Boy Color',
+    xxs: 'Xbox Series X/S',
+    fmt: 'FM Towns',
+    sat: 'Saturn',
+    msx: 'MSX',
+    pce: 'PC Engine',
+    sw2: 'Switch 2',
+    wii: 'Wii',
+    wiu: 'Wii U',
+    pcf: 'PC-FX',
+    scd: 'Sega CD',
+    sfc: 'Super Famicom',
+    nes: 'NES',
   };
 
   const ADMIN_DRAFT_KEY = 'vndb_mtl_admin_drafts_v1';
@@ -420,7 +472,7 @@
     el.q.value = state.q;
     el.clearQ.classList.toggle('hidden', !state.q);
     el.lang.value = state.lang;
-    el.model.value = state.model;
+    msModel.sync();
     el.minYear.value = String(state.minYear);
     el.sort.value = state.sort;
     el.scope.value = state.scope;
@@ -482,6 +534,7 @@
 
   function releaseMatchesModel(rel, modelFilter) {
     if (modelFilter === 'any') return true;
+    if (modelFilter.includes('|')) return modelFilter.split('|').some((f) => releaseMatchesModel(rel, f));
     const mods = rel.models || [];
     if (modelFilter === 'known') return mods.length > 0;
     if (modelFilter === 'unknown') return mods.length === 0;
@@ -1150,14 +1203,9 @@
         const m = btn.dataset.model;
         if (!m) return;
         const val = `mod:${m}`;
-        if (![...el.model.options].some((o) => o.value === val)) {
-          const opt = document.createElement('option');
-          opt.value = val;
-          opt.textContent = m;
-          el.model.appendChild(opt);
-        }
+        msModel.ensure(val, m);
         state.model = val;
-        el.model.value = val;
+        msModel.sync();
         applyFilters(true);
       });
     });
@@ -1735,6 +1783,90 @@
     });
   }
 
+  // Dropdown that allows several choices: click picks one, Ctrl/Cmd/Shift-click adds or removes.
+  // The value is 'any' or the chosen option values joined by '|'.
+  const msModel = (() => {
+    const root = el.model;
+    const btn = root.querySelector('.ms-btn');
+    const panel = root.querySelector('.ms-panel');
+    let opts = [];
+    let cb = () => {};
+    const sel = () => (state.model === 'any' || !state.model ? [] : state.model.split('|'));
+    const labelOf = (v) => (opts.find((o) => o.value === v) || { label: v.replace(/^(fam|mod):/, '') }).label.replace(/ \(\d[\d,]*\)$/, '');
+    const open = (on) => {
+      panel.classList.toggle('hidden', !on);
+      btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    };
+    function sync() {
+      const s = sel();
+      if (!s.length) btn.textContent = opts.length ? labelOf('any') : 'Any model';
+      else if (s.length === 1) btn.textContent = labelOf(s[0]);
+      else btn.textContent = `${s.length} models selected`;
+      btn.title = s.length > 1 ? s.map(labelOf).join(', ') : 'Click to choose; Ctrl-click to choose several';
+      panel.querySelectorAll('.ms-opt').forEach((n) => {
+        const on = s.length ? s.includes(n.dataset.v) : n.dataset.v === 'any';
+        n.classList.toggle('on', on);
+        n.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+    }
+    function render() {
+      let html = '';
+      let group = null;
+      for (const o of opts) {
+        if (o.group !== group) {
+          group = o.group;
+          if (group) html += `<div class="ms-group">${esc(group)}</div>`;
+        }
+        html += `<div class="ms-opt${o.group ? ' ms-indent' : ''}" role="option" data-v="${esc(o.value)}">${esc(o.label)}</div>`;
+      }
+      panel.innerHTML = html;
+      sync();
+    }
+    btn.addEventListener('click', () => open(panel.classList.contains('hidden')));
+    panel.addEventListener('click', (e) => {
+      const n = e.target.closest('.ms-opt');
+      if (!n) return;
+      const v = n.dataset.v;
+      const multi = e.ctrlKey || e.metaKey || e.shiftKey;
+      let s = sel();
+      if (multi && v !== 'any') {
+        s = s.filter((x) => x !== 'known' && x !== 'unknown' || v === x);
+        s = s.includes(v) ? s.filter((x) => x !== v) : [...s, v];
+        if ((v === 'known' || v === 'unknown') && s.includes(v)) s = [v];
+      } else {
+        s = v === 'any' ? [] : [v];
+      }
+      const next = s.length ? s.join('|') : 'any';
+      if (!multi) open(false);
+      if (next !== state.model) {
+        state.model = next;
+        sync();
+        cb(next);
+      }
+    });
+    document.addEventListener('click', (e) => {
+      if (!root.contains(e.target)) open(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') open(false);
+    });
+    return {
+      sync,
+      setOptions(o) {
+        opts = o;
+        render();
+      },
+      ensure(value, label) {
+        if (opts.some((o) => o.value === value)) return;
+        opts.push({ value, label, group: 'Specific Models' });
+        render();
+      },
+      onChange(f) {
+        cb = f;
+      },
+    };
+  })();
+
   // src: { stats, totalVns, platCounts } — from the full catalog or the first-page snapshot
   function populateDropdowns(src) {
     const catalog = src;
@@ -1756,26 +1888,14 @@
     const sortedFams = Object.entries(famStats).sort((a, b) => b[1] - a[1]);
     const sortedMods = Object.entries(modStats).sort((a, b) => b[1] - a[1]);
 
-    const modelHtml = [
-      '<option value="any">Any model</option>',
-      '<option value="known">Known model (any)</option>',
-      '<option value="unknown">Unknown / untagged model</option>',
+    const modelOpts = [
+      { value: 'any', label: 'Any model' },
+      { value: 'known', label: 'Known model (any)' },
+      { value: 'unknown', label: 'Unknown / untagged model' },
+      ...sortedFams.map(([f, c]) => ({ value: `fam:${f}`, label: `${f} (${c.toLocaleString()})`, group: 'Model Families' })),
+      ...sortedMods.map(([m, c]) => ({ value: `mod:${m}`, label: `${m} (${c.toLocaleString()})`, group: 'Specific Models' })),
     ];
-    if (sortedFams.length) {
-      modelHtml.push(
-        `<optgroup label="Model Families">${sortedFams
-          .map(([f, c]) => `<option value="fam:${esc(f)}">${esc(f)} (${c.toLocaleString()})</option>`)
-          .join('')}</optgroup>`
-      );
-    }
-    if (sortedMods.length) {
-      modelHtml.push(
-        `<optgroup label="Specific Models">${sortedMods
-          .map(([m, c]) => `<option value="mod:${esc(m)}">${esc(m)} (${c.toLocaleString()})</option>`)
-          .join('')}</optgroup>`
-      );
-    }
-    el.model.innerHTML = modelHtml.join('');
+    msModel.setOptions(modelOpts);
 
     const platCounts = catalog.platCounts || {};
     const sortedPlats = Object.entries(platCounts).sort((a, b) => b[1] - a[1]);
@@ -2449,7 +2569,10 @@
     };
 
     bindSelect(el.lang, 'lang');
-    bindSelect(el.model, 'model');
+    msModel.onChange((v) => {
+      state.model = v;
+      applyFilters(true);
+    });
     bindSelect(el.minYear, 'minYear', true);
     bindSelect(el.sort, 'sort');
     bindSelect(el.scope, 'scope');

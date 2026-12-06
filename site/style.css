@@ -2250,3 +2250,47 @@ body.sr-open {
     font-size: 14.5px;
   }
 }
+
+/* Multi-choice dropdown (AI / MT model): click picks one, Ctrl-click adds more */
+.ms { position: relative; }
+.ms-btn {
+  width: 100%;
+  height: 36px;
+  padding: 0 28px 0 10px;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ms-btn::after {
+  content: '';
+  position: absolute;
+  right: 11px;
+  top: 14px;
+  border: solid var(--color-text-secondary);
+  border-width: 0 2px 2px 0;
+  padding: 2.5px;
+  transform: rotate(45deg);
+}
+.ms-panel {
+  position: absolute;
+  z-index: 50;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  max-height: 320px;
+  overflow-y: auto;
+  background: var(--color-input-bg);
+  border: 1.5px solid var(--color-primary);
+  border-radius: var(--radius-control);
+  padding: 4px 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  min-width: 220px;
+}
+.ms-panel.hidden { display: none; }
+.ms-group { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--color-text); }
+.ms-opt { padding: 5px 10px; font-size: 13px; cursor: pointer; user-select: none; }
+.ms-opt.ms-indent { padding-left: 22px; }
+.ms-opt:hover { background: var(--color-item-hover); }
+.ms-opt.on { background: var(--color-primary); color: #fff; }
