@@ -29,6 +29,7 @@ Re-chunk an existing import (e.g. after changing the chunk size) without the wor
 """
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -372,6 +373,10 @@ def update_index(entry):
             index = json.load(fh)
     old = next((s for s in index.get('scripts', []) if s.get('id') == entry['id']), {})
     merged = {**old, **{k: v for k, v in entry.items() if v is not None}}
+    # 'added' = when the script text first entered the site; 'updated' = last re-import (YYYY-MM-DD, UTC)
+    today = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    merged['added'] = old.get('added') or today
+    merged['updated'] = today
     index['scripts'] = [s for s in index.get('scripts', []) if s.get('id') != entry['id']] + [merged]
     index['scripts'].sort(key=lambda s: (s.get('title') or s['id']).lower())
     with open(index_path, 'w', encoding='utf-8') as fh:

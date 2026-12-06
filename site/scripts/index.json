@@ -19,7 +19,9 @@
    ],
    "note": "",
    "lines": 49301,
-   "chapters": 10
+   "chapters": 10,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "amakano",
@@ -30,7 +32,9 @@
    ],
    "note": "",
    "lines": 43809,
-   "chapters": 31
+   "chapters": 31,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-black-sheep-town",
@@ -61,7 +65,9 @@
    ],
    "note": "Machine translation (DeepSeek 3.2 / Claude Sonnet 4.6), unedited",
    "lines": 31743,
-   "chapters": 8
+   "chapters": 8,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-fate-stay-night",
@@ -82,7 +88,9 @@
    ],
    "note": "Machine translation, unedited. Most English is from the released full-English build; about 8,000 lines keep the earlier GPT-6 Astra draft.",
    "lines": 73394,
-   "chapters": 19
+   "chapters": 19,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "lupercalia",
@@ -93,7 +101,9 @@
    ],
    "note": "Machine translation (GPT-6 Astra), unedited",
    "lines": 24502,
-   "chapters": 12
+   "chapters": 12,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-mahoyo",
@@ -114,7 +124,9 @@
    ],
    "note": "",
    "lines": 15539,
-   "chapters": 16
+   "chapters": 16,
+   "added": "2026-12-05",
+   "updated": "2026-12-05"
   },
   {
    "id": "mao-oretsuba",
@@ -135,7 +147,9 @@
    ],
    "note": "",
    "lines": 13994,
-   "chapters": 5
+   "chapters": 5,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "parfait-re-order",
@@ -146,7 +160,9 @@
    ],
    "note": "Machine translation (GPT-6 Astra; Gemini 3.8 Flash for adult scenes), unedited",
    "lines": 40792,
-   "chapters": 16
+   "chapters": 16,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-saihate-no-ima",
@@ -177,7 +193,9 @@
    ],
    "note": "The game script stores speakers as numeric ids, so speakers are shown as #17, #18, … rather than by name.",
    "lines": 43760,
-   "chapters": 8
+   "chapters": 8,
+   "added": "2026-12-05",
+   "updated": "2026-12-05"
   },
   {
    "id": "seven-bridge",
@@ -188,7 +206,9 @@
    ],
    "note": "",
    "lines": 10071,
-   "chapters": 10
+   "chapters": 10,
+   "added": "2026-12-06",
+   "updated": "2026-12-06"
   },
   {
    "id": "mao-tsukihime",
