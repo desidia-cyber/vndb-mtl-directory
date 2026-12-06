@@ -2371,6 +2371,7 @@
         `<span>${e.lines.toLocaleString()} lines · ${r.meta.chapters.length} chapters</span>`,
         `<a href="https://vndb.org/${esc(e.vid)}" target="_blank" rel="noopener">${esc(e.vid)}</a>`,
         rels ? `<span>English from ${rels}</span>` : '',
+        e.added ? `<span title="When this script text was added to the site${e.updated && e.updated !== e.added ? `; last re-imported ${esc(e.updated)}` : ''}. Compare with the game's patch/release date.">Script added ${esc(e.added)}${e.updated && e.updated !== e.added ? ` · updated ${esc(e.updated)}` : ''}</span>` : '',
         [...models].map((m) => `<span class="model-badge model-badge-static">${esc(m)}</span>`).join(''),
         e.note ? `<span class="sr-head-note">${esc(e.note)}</span>` : '',
       ]
