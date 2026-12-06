@@ -1791,6 +1791,9 @@
     const panel = root.querySelector('.ms-panel');
     let opts = [];
     let cb = () => {};
+    // Touch screens have no Ctrl key: there every tap toggles an option and a Done bar closes the list.
+    const touch = window.matchMedia('(hover: none), (pointer: coarse)').matches;
+    root.classList.toggle('touch', touch);
     const sel = () => (state.model === 'any' || !state.model ? [] : state.model.split('|'));
     const labelOf = (v) => (opts.find((o) => o.value === v) || { label: v.replace(/^(fam|mod):/, '') }).label.replace(/ \(\d[\d,]*\)$/, '');
     const open = (on) => {
@@ -1802,7 +1805,7 @@
       if (!s.length) btn.textContent = opts.length ? labelOf('any') : 'Any model';
       else if (s.length === 1) btn.textContent = labelOf(s[0]);
       else btn.textContent = `${s.length} models selected`;
-      btn.title = s.length > 1 ? s.map(labelOf).join(', ') : 'Click to choose; Ctrl-click to choose several';
+      btn.title = s.length > 1 ? s.map(labelOf).join(', ') : touch ? 'Tap to choose several' : 'Click to choose; Ctrl-click to choose several';
       panel.querySelectorAll('.ms-opt').forEach((n) => {
         const on = s.length ? s.includes(n.dataset.v) : n.dataset.v === 'any';
         n.classList.toggle('on', on);
@@ -1819,15 +1822,17 @@
         }
         html += `<div class="ms-opt${o.group ? ' ms-indent' : ''}" role="option" data-v="${esc(o.value)}">${esc(o.label)}</div>`;
       }
+      if (touch) html += '<div class="ms-done" data-done="1">Done</div>';
       panel.innerHTML = html;
       sync();
     }
     btn.addEventListener('click', () => open(panel.classList.contains('hidden')));
     panel.addEventListener('click', (e) => {
+      if (e.target.closest('.ms-done')) return open(false);
       const n = e.target.closest('.ms-opt');
       if (!n) return;
       const v = n.dataset.v;
-      const multi = e.ctrlKey || e.metaKey || e.shiftKey;
+      const multi = touch || e.ctrlKey || e.metaKey || e.shiftKey;
       let s = sel();
       if (multi && v !== 'any') {
         s = s.filter((x) => x !== 'known' && x !== 'unknown' || v === x);
@@ -1837,7 +1842,7 @@
         s = v === 'any' ? [] : [v];
       }
       const next = s.length ? s.join('|') : 'any';
-      if (!multi) open(false);
+      if (!multi || (touch && v === 'any')) open(false);
       if (next !== state.model) {
         state.model = next;
         sync();
