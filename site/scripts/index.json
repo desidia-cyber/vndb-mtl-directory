@@ -183,7 +183,9 @@
    "id": "seven-bridge",
    "vid": "v597",
    "title": "SEVEN-BRIDGE",
-   "releases": [],
+   "releases": [
+    "r171787"
+   ],
    "note": "",
    "lines": 9946,
    "chapters": 10
