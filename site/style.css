@@ -2292,5 +2292,5 @@ body.sr-open {
 .ms-group { padding: 6px 10px 2px; font-size: 12px; font-weight: 600; color: var(--color-text); }
 .ms-opt { padding: 5px 10px; font-size: 13px; cursor: pointer; user-select: none; }
 .ms-opt.ms-indent { padding-left: 22px; }
-.ms-opt:hover { background: var(--color-item-hover); }
-.ms-opt.on { background: var(--color-primary); color: #fff; }
+.ms-opt:hover { background: #a3cbff; color: #111; }
+.ms-opt.on { background: #a3cbff; color: #111; }
