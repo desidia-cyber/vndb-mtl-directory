@@ -52,6 +52,17 @@
    "source": "MAO Translations"
   },
   {
+   "id": "kisaku",
+   "vid": "v1131",
+   "title": "Kisaku",
+   "releases": [
+    "r166408"
+   ],
+   "note": "Machine translation, unedited. Most English is from the released full-English build; about 8,000 lines keep the earlier GPT-6 Astra draft.",
+   "lines": 73394,
+   "chapters": 19
+  },
+  {
    "id": "lupercalia",
    "vid": "v29383",
    "title": "Lupercalia of the Silent Accord",
