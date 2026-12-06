@@ -41,7 +41,7 @@
    "vid": "v17843",
    "title": "Amakano ~Second Season~",
    "releases": [
-    "r113989"
+    "r171183"
    ],
    "note": "",
    "lines": 69979,
@@ -152,7 +152,7 @@
    "vid": "v16796",
    "title": "Fairytale Requiem",
    "releases": [
-    "r165041"
+    "r165721"
    ],
    "note": "",
    "lines": 20204,
@@ -482,7 +482,9 @@
    "id": "tsukikage-opus",
    "vid": "v19964",
    "title": "Tsukikage no Simulacre (Opus 5.5)",
-   "releases": [],
+   "releases": [
+    "r171827"
+   ],
    "note": "Opus 5.5 translation",
    "lines": 13806,
    "chapters": 6,
