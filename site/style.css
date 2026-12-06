@@ -2302,3 +2302,49 @@ body.sr-open {
 .ms.touch .ms-opt[data-v="any"]::before { display: none; }
 .ms.touch .ms-opt.ms-indent { padding-left: 20px; }
 .ms-done { position: sticky; bottom: 0; padding: 12px; text-align: center; font-size: 14px; font-weight: 600; background: #6ea8e8; color: #111; cursor: pointer; }
+
+/* About card (collapsible, above the filters) */
+.about-card {
+  background: var(--color-background);
+  border: 1px solid var(--color-borders-subtle);
+  border-radius: var(--radius-island);
+  box-shadow: var(--shadow-island);
+  margin-bottom: 14px;
+}
+.about-card summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.about-card summary::-webkit-details-marker { display: none; }
+.about-card summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg);
+  transition: transform .15s;
+  align-self: center;
+  flex: none;
+}
+.about-card[open] summary::before { transform: rotate(45deg); }
+.about-title { font-weight: 600; }
+.about-hint { color: var(--muted); font-size: 13px; }
+.about-body {
+  padding: 0 16px 14px 33px;
+  max-width: 78ch;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.about-body p { margin: 0 0 .8em; }
+.about-body p:last-child { margin-bottom: 0; }
+.about-body .about-lede { color: inherit; font-size: 1.05em; }
+@media (max-width: 600px) {
+  .about-hint { display: none; }
+  .about-body { padding-left: 16px; }
+}
