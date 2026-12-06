@@ -4,8 +4,10 @@ on:
   push:
     branches: ['main']
   schedule:
-    # Runs once daily at 10:30 UTC (shortly after VNDB's ~09:42 UTC daily dump)
-    - cron: '30 10 * * *'
+    # VNDB publishes its dump around 09:00 UTC. GitHub delays scheduled runs at round times,
+    # so use off-peak minutes and run twice; the second run is a fallback if the first is late/skipped.
+    - cron: '17 11 * * *'
+    - cron: '43 14 * * *'
   workflow_dispatch:
 
 permissions:
