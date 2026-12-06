@@ -60,7 +60,7 @@ npx serve site
 VNs with a script get a **JP ⇄ EN script** button on their card, and the **Has JP ⇄ EN script** toggle under the filters lists them all.
 The reader shows Japanese and English line by line, with chapter and scene navigation, search within a scene or across the whole script, and links to individual lines.
 
-To add a script, export it as an `.xlsx` workbook with one sheet per chapter. Each sheet needs a `Japanese` column and an `English…` column. These columns are optional: `Speaker (JP)` / `Speaker (EN)` / `Speaker tag`, `File` / `Script` (scene), `Section`, `Kind`, `Notes`. Then run:
+To add a script, export it as an `.xlsx` workbook with one sheet per chapter. Each sheet needs a `Japanese` column and an `English…` column. These columns are optional: `Speaker (JP)` / `Speaker JP` / `Speaker (EN)` / `Speaker EN` / `Speaker tag`, `File` / `Script` (scene), `Section` / `Label`, `Kind` / `Type`, `Notes`. The header can sit a few rows down (below a title). Ruby markup (`≪漢字／かんじ≫`) is reduced to the base text, `literal` rows (UI/engine strings) are skipped, speaker names written inside the line (`幸仁「…」`) move to the speaker column, and a Japanese fragment whose note says "See English on row N" is merged into row N. Then run:
 
 ```bash
 pip install openpyxl
