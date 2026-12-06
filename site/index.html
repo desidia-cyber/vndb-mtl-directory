@@ -112,12 +112,13 @@
       </div>
 
       <div class="filters-row">
-        <label class="filter-group">
+        <div class="filter-group">
           <span>AI / MT Model</span>
-          <select id="f-model" class="tg-select">
-            <option value="any">Any model</option>
-          </select>
-        </label>
+          <div id="f-model" class="ms">
+            <button type="button" class="tg-select ms-btn" aria-haspopup="listbox" aria-expanded="false">Any model</button>
+            <div class="ms-panel hidden" role="listbox" aria-multiselectable="true"></div>
+          </div>
+        </div>
 
         <label class="filter-group">
           <span>MTL Year</span>
