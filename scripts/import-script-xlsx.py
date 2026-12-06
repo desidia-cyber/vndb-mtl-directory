@@ -48,7 +48,8 @@ CONTROL_CODE_RE = re.compile(r'\^(?:g\d+|s\d|d\d|c[a-z]|f[a-z]|i)')
 SPEAKER_CODE_RE = re.compile(r'^\^g(\d+)')
 SPEAKER_ID_SUFFIX_RE = re.compile(r'\s*\([a-z0-9_]+\)\s*$', re.I)
 
-SKIP_KINDS = {'resource'}
+# 'literal' = engine/UI string constants (Erewhon-style workbooks), not story text
+SKIP_KINDS = {'resource', 'literal'}
 KIND_MAP = {
     'narration': 'n',
     'dialogue': 'd',
@@ -60,6 +61,15 @@ KIND_MAP = {
     'append': 'u',
     'system': 'u',
 }
+
+# Ruby markup ≪base／reading≫ -> base
+RUBY_RE = re.compile(r'≪([^／≫]*)／[^≫]*≫')
+# Per-line engine ids in a "Label" column are not section headings
+LABEL_ID_RE = re.compile(r'^label\d+$', re.I)
+# "See English on row 23; this JP fragment is combined in the patch."
+COMBINED_RE = re.compile(r'see english on row (\d+)', re.I)
+# English line carrying its speaker as a prefix: Yukihito「...」
+EN_PREFIX_RE = re.compile(r'^([^「」"\n]{1,40})「(.*)」$', re.S)
 
 
 def norm_header(v):
@@ -76,9 +86,9 @@ def find_columns(header):
             cols['jp'] = i
         elif 'en' not in cols and h.startswith('english'):
             cols['en'] = i
-        elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)'):
+        elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)', 'speaker jp', 'speaker ja'):
             cols.setdefault('spk_jp', i)
-        elif h == 'speaker (en)':
+        elif h in ('speaker (en)', 'speaker en'):
             cols.setdefault('spk_en', i)
         elif h in ('file', 'script', 'scene', 'script file'):
             cols.setdefault('section', i)
@@ -98,6 +108,7 @@ def clean_text(s):
     # A leading "^g017" line is a speaker tag, not text
     s = re.sub(r'^\^g\d+[^\S\n]*\n?', '', s)
     s = CONTROL_CODE_RE.sub('', s)
+    s = RUBY_RE.sub(r'\1', s)
     lines = [ln.strip(' \t　') for ln in s.split('\n')]
     return '\n'.join(ln for ln in lines if ln).strip()
 
@@ -121,7 +132,18 @@ def pretty_chapter(name):
     if m:
         base = m.group(1).replace('_', ' ').strip()
         return base if m.group(2) == '0' else f'{base} {m.group(2)}'
+    if name.lower().endswith('.txt'):
+        name = name[:-4]
     return name.replace('_', ' ').strip()
+
+
+def section_name(raw, fallback):
+    name = str(raw or fallback).strip()
+    if '/' in name:  # data/script/userscript/01_OP/101_scene.txt -> 101_scene
+        name = name.rsplit('/', 1)[1]
+        if name.lower().endswith('.txt'):
+            name = name[:-4]
+    return name
 
 
 def cell(row, cols, key):
@@ -152,10 +174,10 @@ def convert(path, script_id):
         if header is None:
             continue
 
-        sections = []
-        cur = None
-        last_label = None
-        for row in rows:
+        # Pass 1: collect rows with their sheet row numbers
+        header_rownum = len(buffered) + 1
+        entries, by_row = [], {}
+        for rownum, row in enumerate(rows, start=header_rownum + 1):
             if not row:
                 continue
             kind_raw = norm_header(cell(row, cols, 'kind'))
@@ -163,25 +185,69 @@ def convert(path, script_id):
                 continue
             jp_raw = cell(row, cols, 'jp')
             en_raw = cell(row, cols, 'en')
-            jp = clean_text(jp_raw)
-            en = clean_text(en_raw)
+            note = str(cell(row, cols, 'notes') or '').strip()
+            e = {'row': rownum, 'raw': row, 'kind': kind_raw, 'jp_raw': jp_raw,
+                 'jp': clean_text(jp_raw), 'en': clean_text(en_raw), 'note': note, 'extra': []}
+            m = COMBINED_RE.search(note) if not e['en'] else None
+            if m:
+                e['target'] = int(m.group(1))
+            entries.append(e)
+            by_row[rownum] = e
+
+        # Pass 2: a JP fragment whose English was combined into another row joins that row
+        for e in entries:
+            t = by_row.get(e.get('target'))
+            if t is not None and t is not e and t['en']:
+                t['extra'].append((e['row'], e['jp']))
+                e['merged'] = True
+        for e in entries:
+            if e['extra']:
+                parts = sorted(e['extra'] + [(e['row'], e['jp'])])
+                e['jp'] = '\n'.join(p for _, p in parts if p)
+                # The fragment's speaker prefix (if any) belongs to the first part
+                e['jp_raw'] = parts[0][1]
+
+        # Workbooks that keep the speaker inside the line (幸仁「…」 / Yukihito「…」)
+        spk_rows = [e for e in entries if str(cell(e['raw'], cols, 'spk_jp') or '').strip()]
+        prefix_mode = bool(spk_rows) and sum(
+            1 for e in spk_rows if e['jp'].startswith(str(cell(e['raw'], cols, 'spk_jp')).strip() + '「')
+        ) > len(spk_rows) / 2
+
+        sections = []
+        cur = None
+        last_label = None
+        for e in entries:
+            if e.get('merged'):
+                continue
+            row, kind_raw, jp, en = e['raw'], e['kind'], e['jp'], e['en']
             if not jp and not en:
                 continue
 
-            sec_name = str(cell(row, cols, 'section') or ws.title).strip()
+            sec_name = section_name(cell(row, cols, 'section'), ws.title)
             if cur is None or cur['name'] != sec_name:
                 cur = {'name': sec_name, 'lines': []}
                 sections.append(cur)
                 last_label = None
 
             label = str(cell(row, cols, 'label') or '').strip()
+            if LABEL_ID_RE.match(label):
+                label = ''
             if label and label != last_label:
                 cur['lines'].append(['h', '', label, '', ''])
             last_label = label or last_label
 
-            spk_jp, narr = speaker_from_tag(cell(row, cols, 'spk_jp'), jp_raw)
+            spk_jp, narr = speaker_from_tag(cell(row, cols, 'spk_jp'), e['jp_raw'])
             spk_en_raw = cell(row, cols, 'spk_en')
             spk_en = SPEAKER_ID_SUFFIX_RE.sub('', str(spk_en_raw).strip()) if spk_en_raw else spk_jp
+
+            if prefix_mode and spk_jp:
+                if jp.startswith(spk_jp + '「'):
+                    jp = jp[len(spk_jp):]
+                    m = EN_PREFIX_RE.match(en)
+                    if m:
+                        spk_en, en = m.group(1).strip(), '"' + m.group(2).strip() + '"'
+                else:  # the "speaker" is just the text before a 『』 quote: narration
+                    spk_jp = spk_en = ''
 
             kind = KIND_MAP.get(kind_raw, 'd' if (spk_jp or spk_en) else 'n')
             if kind == 'd' and narr:
@@ -190,7 +256,7 @@ def convert(path, script_id):
                 kind = 'n'
 
             line = [kind, spk_jp, jp, spk_en, en]
-            note = str(cell(row, cols, 'notes') or '').strip()
+            note = '' if e['extra'] else e['note']
             if note:
                 line.append(note)
             cur['lines'].append(line)

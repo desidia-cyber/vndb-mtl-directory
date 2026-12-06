@@ -31,6 +31,17 @@
    "source": "MAO Translations"
   },
   {
+   "id": "erewhon",
+   "vid": "v22636",
+   "title": "Erewhon",
+   "releases": [
+    "r157776"
+   ],
+   "note": "Machine translation (DeepSeek 3.2 / Claude Sonnet 4.6), unedited",
+   "lines": 31743,
+   "chapters": 8
+  },
+  {
    "id": "mao-fate-stay-night",
    "vid": "v11",
    "title": "Fate/stay night",
@@ -39,6 +50,17 @@
    ],
    "url": "https://mao-tls.github.io/fate-stay-night/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "lupercalia",
+   "vid": "v29383",
+   "title": "Lupercalia of the Silent Accord",
+   "releases": [
+    "r165086"
+   ],
+   "note": "Machine translation (GPT-6 Astra), unedited",
+   "lines": 24502,
+   "chapters": 12
   },
   {
    "id": "mao-mahoyo",
@@ -70,6 +92,17 @@
    ],
    "url": "https://mao-tls.github.io/oretsuba/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "parfait-re-order",
+   "vid": "v683",
+   "title": "Parfait ~Chocolat Second Brew~ Re-order",
+   "releases": [
+    "r165640"
+   ],
+   "note": "Machine translation (GPT-6 Astra; Gemini 3.8 Flash for adult scenes), unedited",
+   "lines": 40792,
+   "chapters": 16
   },
   {
    "id": "mao-saihate-no-ima",
