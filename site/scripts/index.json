@@ -11,6 +11,28 @@
    "source": "MAO Translations"
   },
   {
+   "id": "alma",
+   "vid": "v1218",
+   "title": "ALMA ~Zutto Soba ni...~",
+   "releases": [
+    "r164960"
+   ],
+   "note": "",
+   "lines": 49301,
+   "chapters": 10
+  },
+  {
+   "id": "amakano",
+   "vid": "v15679",
+   "title": "Amakano",
+   "releases": [
+    "r171042"
+   ],
+   "note": "",
+   "lines": 43809,
+   "chapters": 31
+  },
+  {
    "id": "mao-black-sheep-town",
    "vid": "v21069",
    "title": "BLACK SHEEP TOWN",
@@ -105,6 +127,17 @@
    "source": "MAO Translations"
   },
   {
+   "id": "orihime",
+   "vid": "v29403",
+   "title": "Orihime ~Gokujou no Mirai wa Ore no Mono~",
+   "releases": [
+    "r158100"
+   ],
+   "note": "",
+   "lines": 13994,
+   "chapters": 5
+  },
+  {
    "id": "parfait-re-order",
    "vid": "v683",
    "title": "Parfait ~Chocolat Second Brew~ Re-order",
@@ -145,6 +178,15 @@
    "note": "The game script stores speakers as numeric ids, so speakers are shown as #17, #18, … rather than by name.",
    "lines": 43760,
    "chapters": 8
+  },
+  {
+   "id": "seven-bridge",
+   "vid": "v597",
+   "title": "SEVEN-BRIDGE",
+   "releases": [],
+   "note": "",
+   "lines": 9946,
+   "chapters": 10
   },
   {
    "id": "mao-tsukihime",
