@@ -83,9 +83,9 @@ def find_columns(header):
         h = norm_header(raw)
         if not h:
             continue
-        if 'jp' not in cols and (h == 'japanese' or h.startswith('japanese ')):
+        if h == 'japanese' or ('jp' not in cols and h.startswith('japanese ') and 'source' not in h):
             cols['jp'] = i
-        elif 'en' not in cols and h.startswith('english'):
+        elif h == 'english' or ('en' not in cols and h.startswith('english') and 'source' not in h):
             cols['en'] = i
         elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)', 'speaker jp', 'speaker ja'):
             cols.setdefault('spk_jp', i)
