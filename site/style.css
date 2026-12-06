@@ -2301,4 +2301,4 @@ body.sr-open {
 .ms.touch .ms-opt.on::before { background: #1a6fd4; border-color: #1a6fd4; box-shadow: inset 0 0 0 3px #a3cbff; }
 .ms.touch .ms-opt[data-v="any"]::before { display: none; }
 .ms.touch .ms-opt.ms-indent { padding-left: 20px; }
-.ms-done { position: sticky; bottom: 0; padding: 12px; text-align: center; font-size: 14px; font-weight: 600; background: #a3cbff; color: #111; cursor: pointer; }
+.ms-done { position: sticky; bottom: 0; padding: 12px; text-align: center; font-size: 14px; font-weight: 600; background: #6ea8e8; color: #111; cursor: pointer; }
