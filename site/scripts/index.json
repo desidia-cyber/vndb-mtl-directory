@@ -50,6 +50,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "amakano-2",
+   "vid": "v26307",
+   "title": "Amakano 2",
+   "releases": [
+    "r163392"
+   ],
+   "note": "",
+   "lines": 44182,
+   "chapters": 12,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "amakano-2-plus",
+   "vid": "v31813",
+   "title": "Amakano 2+",
+   "releases": [
+    "r163478"
+   ],
+   "note": "",
+   "lines": 47077,
+   "chapters": 11,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "amakano-second-season",
    "vid": "v17843",
    "title": "Amakano ~Second Season~",
@@ -138,6 +164,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "carnival",
+   "vid": "v1001",
+   "title": "CARNIVAL",
+   "releases": [
+    "r172025"
+   ],
+   "note": "",
+   "lines": 9962,
+   "chapters": 6,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "mao-cross-channel",
    "vid": "v66",
    "title": "CROSS†CHANNEL",
@@ -185,6 +224,32 @@
    "chapters": 8,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "ero-manga-step-up",
+   "vid": "v15874",
+   "title": "Ero Manga! H mo Manga mo Step-up ♪",
+   "releases": [
+    "r168248"
+   ],
+   "note": "",
+   "lines": 28052,
+   "chapters": 9,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "ever-maiden",
+   "vid": "v31427",
+   "title": "Ever Maiden ~Daraku no Sono no Otome-tachi~",
+   "releases": [
+    "r167419"
+   ],
+   "note": "",
+   "lines": 15878,
+   "chapters": 10,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "extravaganza-mushigurui-hen",
@@ -301,6 +366,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "imouto-to-kanojo",
+   "vid": "v31003",
+   "title": "Imouto to Kanojo - Sorezore no Sentaku",
+   "releases": [
+    "r163155"
+   ],
+   "note": "",
+   "lines": 81430,
+   "chapters": 21,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "itsusora",
    "vid": "v23",
    "title": "Itsuka, Todoku, Ano Sora ni.",
@@ -340,6 +418,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "kami-no-ue-no-mahoutsukai",
+   "vid": "v15871",
+   "title": "Kami no Ue no Mahoutsukai",
+   "releases": [
+    "r169235"
+   ],
+   "note": "",
+   "lines": 39181,
+   "chapters": 18,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "kira-kira",
    "vid": "v414",
    "title": "Kira Kira",
@@ -351,6 +442,19 @@
    "chapters": 9,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "kirin-no-kuni",
+   "vid": "v25768",
+   "title": "Kirin no Kuni",
+   "releases": [
+    "r171779"
+   ],
+   "note": "",
+   "lines": 7882,
+   "chapters": 20,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "kisaku",
@@ -413,6 +517,19 @@
    ],
    "url": "https://mao-tls.github.io/mahoyo/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "memories-off",
+   "vid": "v1152",
+   "title": "Memories Off",
+   "releases": [
+    "r171740"
+   ],
+   "note": "",
+   "lines": 34324,
+   "chapters": 18,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "minagoroshi-no-otome",
@@ -529,6 +646,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "saiaku-naru-saiyaku",
+   "vid": "v23077",
+   "title": "Saiaku Naru Saiyaku Ningen ni Sasagu",
+   "releases": [
+    "r168428"
+   ],
+   "note": "",
+   "lines": 39746,
+   "chapters": 15,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "mao-saihate-no-ima",
    "vid": "v1278",
    "title": "Saihate no Ima",
@@ -640,6 +770,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "shuffle-essence-plus",
+   "vid": "v28",
+   "title": "SHUFFLE! Essence+",
+   "releases": [
+    "r170920"
+   ],
+   "note": "",
+   "lines": 41725,
+   "chapters": 18,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "asuseka",
    "vid": "v420",
    "title": "Soshite Ashita no Sekai yori",
@@ -745,6 +888,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "yoikagura",
+   "vid": "v65644",
+   "title": "Yoikagura ~Ibuki to Nazuna~",
+   "releases": [
+    "r162700"
+   ],
+   "note": "",
+   "lines": 4444,
+   "chapters": 16,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "youkashi-no-haitokuai",
    "vid": "v65974",
    "title": "Youkashi no Haitokuai ~Junshin Tenshi wa Dakarete Iromeku~",
@@ -756,6 +912,19 @@
    "chapters": 24,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "yukiiro-sign",
+   "vid": "v29662",
+   "title": "Yukiiro Sign",
+   "releases": [
+    "r167085"
+   ],
+   "note": "",
+   "lines": 23646,
+   "chapters": 8,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "zoku-satsuriku-no-django",
