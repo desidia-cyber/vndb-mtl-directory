@@ -463,11 +463,11 @@
    "releases": [
     "r166408"
    ],
-   "note": "Machine translation, unedited. Most English is from the released full-English build; about 8,000 lines keep the earlier GPT-6 Astra draft.",
-   "lines": 73394,
-   "chapters": 19,
+   "note": "Machine translation, unedited. English is from the Translation V2 build. Main game and menus only; gallery and replay-only scripts are left out.",
+   "lines": 45652,
+   "chapters": 18,
    "added": "2026-12-06",
-   "updated": "2026-12-06"
+   "updated": "2026-12-07"
   },
   {
    "id": "kyojintachi",
@@ -738,8 +738,8 @@
     "r167217"
    ],
    "note": "",
-   "lines": 72080,
-   "chapters": 19,
+   "lines": 75722,
+   "chapters": 27,
    "added": "2026-12-07",
    "updated": "2026-12-07"
   },
