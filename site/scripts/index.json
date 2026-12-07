@@ -24,6 +24,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "amaemi",
+   "vid": "v32183",
+   "title": "Amaemi -longing for you-",
+   "releases": [
+    "r167192"
+   ],
+   "note": "",
+   "lines": 26439,
+   "chapters": 6,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "amakano",
    "vid": "v15679",
    "title": "Amakano",
@@ -63,6 +76,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "aozora-stripe",
+   "vid": "v12604",
+   "title": "Aozora Stripe",
+   "releases": [
+    "r170537"
+   ],
+   "note": "",
+   "lines": 72141,
+   "chapters": 19,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "yuki-onna",
+   "vid": "v44184",
+   "title": "Bishoujo Mangekyou Ibun - Yuki Onna",
+   "releases": [
+    "r168826"
+   ],
+   "note": "",
+   "lines": 11254,
+   "chapters": 13,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "mao-black-sheep-town",
    "vid": "v21069",
    "title": "BLACK SHEEP TOWN",
@@ -71,6 +110,19 @@
    ],
    "url": "https://mao-tls.github.io/black-sheep-town/script.html",
    "source": "MAO Translations"
+  },
+  {
+   "id": "blade-briders",
+   "vid": "v15652",
+   "title": "Busou Shoujotai Blade☆Briders",
+   "releases": [
+    "r164953"
+   ],
+   "note": "",
+   "lines": 28100,
+   "chapters": 15,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "candy-girl",
@@ -169,6 +221,32 @@
    ],
    "url": "https://mao-tls.github.io/fate-stay-night/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "gekkou-no-carnevale",
+   "vid": "v102",
+   "title": "Gekkou no Carnevale",
+   "releases": [
+    "r170641"
+   ],
+   "note": "",
+   "lines": 47115,
+   "chapters": 13,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "gun-katana",
+   "vid": "v300",
+   "title": "GUN-KATANA - Non-Human-Killer",
+   "releases": [
+    "r171742"
+   ],
+   "note": "",
+   "lines": 28723,
+   "chapters": 21,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "hanachirutani-sanjinkou",
@@ -301,6 +379,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "kyokkou-no-marriage",
+   "vid": "v49512",
+   "title": "Kyokkou no Marriage",
+   "releases": [
+    "r171792"
+   ],
+   "note": "",
+   "lines": 37029,
+   "chapters": 5,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "lupercalia",
    "vid": "v29383",
    "title": "Lupercalia of the Silent Accord",
@@ -324,6 +415,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "minagoroshi-no-otome",
+   "vid": "v50985",
+   "title": "Minagoroshi no Otome.",
+   "releases": [
+    "r163522"
+   ],
+   "note": "",
+   "lines": 18868,
+   "chapters": 7,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "murder-mystery-paradox",
    "vid": "v44202",
    "title": "Murder Mystery Paradox",
@@ -335,6 +439,32 @@
    "chapters": 16,
    "added": "2026-12-05",
    "updated": "2026-12-05"
+  },
+  {
+   "id": "nana-ps2",
+   "vid": "v11599",
+   "title": "Nana",
+   "releases": [
+    "r169877"
+   ],
+   "note": "",
+   "lines": 76890,
+   "chapters": 36,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "ningen-debris",
+   "vid": "v5519",
+   "title": "Ningen Debris ~Konna Jibun ni Dare ga Shita?~",
+   "releases": [
+    "r162118"
+   ],
+   "note": "",
+   "lines": 67882,
+   "chapters": 33,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "mao-oretsuba",
@@ -371,6 +501,30 @@
    "chapters": 16,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "refrain-blue",
+   "vid": "v203",
+   "title": "Refrain Blue",
+   "releases": [],
+   "note": "",
+   "lines": 33293,
+   "chapters": 13,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "rui-wa-tomo-o-yobu",
+   "vid": "v776",
+   "title": "Rui wa Tomo o Yobu - Full Voice Edition",
+   "releases": [
+    "r166379"
+   ],
+   "note": "",
+   "lines": 44524,
+   "chapters": 7,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "mao-saihate-no-ima",
@@ -432,6 +586,45 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "shamans-sanctuary",
+   "vid": "v5121",
+   "title": "Shaman's Sanctuary -Miko no Seiiki-",
+   "releases": [
+    "r166001"
+   ],
+   "note": "",
+   "lines": 31115,
+   "chapters": 37,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "shigatsu-youka",
+   "vid": "v27916",
+   "title": "Shigatsu Youka",
+   "releases": [
+    "r167217"
+   ],
+   "note": "",
+   "lines": 72080,
+   "chapters": 19,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
+   "id": "shingakkou",
+   "vid": "v3660",
+   "title": "Shingakkou -Noli me tangere-",
+   "releases": [
+    "r169698"
+   ],
+   "note": "",
+   "lines": 45867,
+   "chapters": 8,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "shinju-no-yakata",
    "vid": "v1319",
    "title": "Shinju no Yakata",
@@ -445,6 +638,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "asuseka",
+   "vid": "v420",
+   "title": "Soshite Ashita no Sekai yori",
+   "releases": [
+    "r168561"
+   ],
+   "note": "",
+   "lines": 47397,
+   "chapters": 20,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
+  },
+  {
    "id": "muramasa-shokuzai-hen",
    "vid": "v19151",
    "title": "Soukou Akki Muramasa: Shokuzai Hen",
@@ -456,6 +662,19 @@
    "chapters": 19,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "supreme-candy",
+   "vid": "v793",
+   "title": "Supreme Candy ~Oudou ni wa Oudoutaru Riyuu ga Arun Desu!~",
+   "releases": [
+    "r166535"
+   ],
+   "note": "",
+   "lines": 45913,
+   "chapters": 11,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   },
   {
    "id": "mao-tsukihime",
@@ -535,6 +754,19 @@
    "chapters": 24,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "zoku-satsuriku-no-django",
+   "vid": "v428",
+   "title": "Zoku Satsuriku no Django -Jigoku no Shoukinkubi-",
+   "releases": [
+    "r167767"
+   ],
+   "note": "",
+   "lines": 4634,
+   "chapters": 10,
+   "added": "2026-12-07",
+   "updated": "2026-12-07"
   }
  ]
 }
