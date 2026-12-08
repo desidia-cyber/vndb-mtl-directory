@@ -102,6 +102,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "aonatsu-line",
+   "vid": "v24702",
+   "title": "Aonatsu Line",
+   "releases": [
+    "r167286"
+   ],
+   "note": "",
+   "lines": 22267,
+   "chapters": 5,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "aozora-stripe",
    "vid": "v12604",
    "title": "Aozora Stripe",
@@ -136,6 +149,19 @@
    ],
    "url": "https://mao-tls.github.io/black-sheep-town/script.html",
    "source": "MAO Translations"
+  },
+  {
+   "id": "bullet-butlers",
+   "vid": "v445",
+   "title": "Bullet Butlers",
+   "releases": [
+    "r170440"
+   ],
+   "note": "",
+   "lines": 36728,
+   "chapters": 5,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "blade-briders",
@@ -200,6 +226,32 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "dc4-plus-harmony",
+   "vid": "v24351",
+   "title": "D.C.4 Plus Harmony",
+   "releases": [
+    "r168098"
+   ],
+   "note": "",
+   "lines": 60541,
+   "chapters": 10,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "dc5-plus-happiness",
+   "vid": "v36687",
+   "title": "D.C.5 Plus Happiness",
+   "releases": [
+    "r163816"
+   ],
+   "note": "",
+   "lines": 46987,
+   "chapters": 9,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "dimension-totsu-lovers",
    "vid": "v60663",
    "title": "Dimension Totsu Lovers!!",
@@ -239,6 +291,32 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "eve-ghost-enemies",
+   "vid": "v32893",
+   "title": "EVE ghost enemies",
+   "releases": [
+    "r171870"
+   ],
+   "note": "",
+   "lines": 43392,
+   "chapters": 17,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "eve-zero",
+   "vid": "v2709",
+   "title": "EVE ZERO",
+   "releases": [
+    "r171822"
+   ],
+   "note": "English is from the Director's Cut v0.8 patch. Dreamcast-only scenes are not included.",
+   "lines": 35385,
+   "chapters": 28,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "ever-maiden",
    "vid": "v31427",
    "title": "Ever Maiden ~Daraku no Sono no Otome-tachi~",
@@ -250,6 +328,19 @@
    "chapters": 10,
    "added": "2026-12-07",
    "updated": "2026-12-07"
+  },
+  {
+   "id": "evolimit",
+   "vid": "v3111",
+   "title": "Evolimit",
+   "releases": [
+    "r169614"
+   ],
+   "note": "",
+   "lines": 38283,
+   "chapters": 5,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "extravaganza-mushigurui-hen",
@@ -301,6 +392,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "green-green-3",
+   "vid": "v214",
+   "title": "Green Green 3 ~Hello, Good-bye~",
+   "releases": [
+    "r166562"
+   ],
+   "note": "",
+   "lines": 38442,
+   "chapters": 10,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "gun-katana",
    "vid": "v300",
    "title": "GUN-KATANA - Non-Human-Killer",
@@ -312,6 +416,19 @@
    "chapters": 21,
    "added": "2026-12-07",
    "updated": "2026-12-07"
+  },
+  {
+   "id": "hajimeru-sekai-no-risouron",
+   "vid": "v47458",
+   "title": "Hajimeru Sekai no Risouron -goodbye world index-",
+   "releases": [
+    "r169192"
+   ],
+   "note": "",
+   "lines": 45030,
+   "chapters": 10,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "hanachirutani-sanjinkou",
@@ -431,6 +548,32 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "kami-sama-no-game",
+   "vid": "v18796",
+   "title": "Kami-sama no Game",
+   "releases": [
+    "r169701"
+   ],
+   "note": "",
+   "lines": 34674,
+   "chapters": 13,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "kazoku-keikaku-re",
+   "vid": "v155",
+   "title": "Kazoku Keikaku Re: Tsumugu Ito",
+   "releases": [
+    "r166864"
+   ],
+   "note": "",
+   "lines": 72158,
+   "chapters": 19,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "kira-kira",
    "vid": "v414",
    "title": "Kira Kira",
@@ -468,6 +611,45 @@
    "chapters": 18,
    "added": "2026-12-06",
    "updated": "2026-12-07"
+  },
+  {
+   "id": "asairo",
+   "vid": "v1483",
+   "title": "Kitto, Sumiwataru Asairo Yori mo,",
+   "releases": [
+    "r167694"
+   ],
+   "note": "",
+   "lines": 33570,
+   "chapters": 4,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "koi-de-wa-naku",
+   "vid": "v5746",
+   "title": "Koi de wa Naku",
+   "releases": [
+    "r167801"
+   ],
+   "note": "",
+   "lines": 41848,
+   "chapters": 6,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "kono-aozora",
+   "vid": "v182",
+   "title": "Kono Aozora ni Yakusoku o",
+   "releases": [
+    "r163872"
+   ],
+   "note": "",
+   "lines": 37297,
+   "chapters": 13,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "kyojintachi",
@@ -519,6 +701,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "mama-love",
+   "vid": "v1456",
+   "title": "Mama Love",
+   "releases": [
+    "r170871"
+   ],
+   "note": "",
+   "lines": 25320,
+   "chapters": 10,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "memories-off",
    "vid": "v1152",
    "title": "Memories Off",
@@ -545,6 +740,32 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "mono-no-aware",
+   "vid": "v20498",
+   "title": "Mono no Aware wa Sai no Koro.",
+   "releases": [
+    "r169678"
+   ],
+   "note": "",
+   "lines": 35843,
+   "chapters": 14,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "moshimo-ashita",
+   "vid": "v100",
+   "title": "Moshimo Ashita ga Hare Naraba",
+   "releases": [
+    "r168626"
+   ],
+   "note": "",
+   "lines": 48569,
+   "chapters": 13,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "murder-mystery-paradox",
    "vid": "v44202",
    "title": "Murder Mystery Paradox",
@@ -569,6 +790,19 @@
    "chapters": 36,
    "added": "2026-12-07",
    "updated": "2026-12-07"
+  },
+  {
+   "id": "natsu-no-owari-no-nirvana",
+   "vid": "v11193",
+   "title": "Natsu no Owari no Nirvana",
+   "releases": [
+    "r168966"
+   ],
+   "note": "",
+   "lines": 42549,
+   "chapters": 22,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "ningen-debris",
@@ -605,6 +839,19 @@
    "chapters": 5,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "otome-ga-tsumugu",
+   "vid": "v7794",
+   "title": "Otome ga Tsumugu Koi no Canvas",
+   "releases": [
+    "r168062"
+   ],
+   "note": "",
+   "lines": 46339,
+   "chapters": 6,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "parfait-re-order",
@@ -669,6 +916,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "sakulove-triangle",
+   "vid": "v61215",
+   "title": "SakuLove Triangle",
+   "releases": [
+    "r168788"
+   ],
+   "note": "",
+   "lines": 18544,
+   "chapters": 12,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "sakura-no-mori-dreamers-2",
    "vid": "v20264",
    "title": "Sakura no Mori † Dreamers 2",
@@ -690,6 +950,32 @@
    ],
    "url": "https://mao-tls.github.io/sakura-no-uta/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "salem-no-majo-tachi",
+   "vid": "v3679",
+   "title": "Salem no Majo-tachi",
+   "releases": [
+    "r167036"
+   ],
+   "note": "",
+   "lines": 48888,
+   "chapters": 14,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
+   "id": "same-to-ikiru-nanokakan",
+   "vid": "v37716",
+   "title": "Same to Ikiru Nanokakan",
+   "releases": [
+    "r165410"
+   ],
+   "note": "",
+   "lines": 51236,
+   "chapters": 8,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "sapphism-no-gensou",
@@ -757,6 +1043,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "shiniyuku-kimi",
+   "vid": "v19233",
+   "title": "Shiniyuku Kimi, Yakata ni Mebuku Zouo",
+   "releases": [
+    "r168706"
+   ],
+   "note": "",
+   "lines": 17417,
+   "chapters": 6,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "shinju-no-yakata",
    "vid": "v1319",
    "title": "Shinju no Yakata",
@@ -822,6 +1121,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "tasogare-no-sinsemilla",
+   "vid": "v3938",
+   "title": "Tasogare no Sinsemilla",
+   "releases": [
+    "r170112"
+   ],
+   "note": "",
+   "lines": 51772,
+   "chapters": 13,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "mao-tsukihime",
    "vid": "v7",
    "title": "Tsukihime",
@@ -876,6 +1188,19 @@
    ],
    "url": "https://mao-tls.github.io/umineko/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "waka-sama",
+   "vid": "v24870",
+   "title": "Waka-sama no Zasuru Sekai",
+   "releases": [
+    "r168699"
+   ],
+   "note": "",
+   "lines": 38084,
+   "chapters": 8,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "mao-white-album-2",

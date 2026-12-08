@@ -65,6 +65,16 @@ KIND_MAP = {
 
 # Ruby markup ≪base／reading≫ -> base
 RUBY_RE = re.compile(r'≪([^／≫]*)／[^≫]*≫')
+# Other ruby styles: \{base|reading}, {base:reading}, <12reading>base and [reading]base
+RUBY_PIPE_RE = re.compile(r'(?:\\)?\{([^|{}]*)\|[^{}]*\}')
+RUBY_COLON_RE = re.compile(r'\{([^:{}\n]+):[^:{}\x00-\x7f]+\}')
+RUBY_PREFIX_RE = re.compile(r'<\d+[぀-ヿ　 ]+>|\[\d*[぀-ヿ　 ]+\]')
+# Inline layout codes: <size=92%>, %p-1; %fuser; %95; and @t20 @d1 @w1 @i00 ...
+MARKUP_RE = re.compile(r'</?size(?:=[^>]*)?>|%(?:p-?\d*|f[^;%\n]{0,20}|\d+);'
+                       r'|@(?:cmd|muf|se|bt|by|hy|[tdbwfiog])\d*(?![a-z])'
+                       r'|\[,\*\d+,*\]|\[(?:L(?::\d+)?|#|0\d{1,3}|1[01]00)\]|_w\d+(?:_p)?')
+# Forced line break written as _n
+BREAK_RE = re.compile(r'(?<![A-Za-z0-9])_n')
 # Per-line engine ids in a "Label" column are not section headings
 LABEL_ID_RE = re.compile(r'^label\d+$', re.I)
 # "See English on row 23; this JP fragment is combined in the patch."
@@ -87,15 +97,15 @@ def find_columns(header):
             cols['jp'] = i
         elif h == 'english' or ('en' not in cols and h.startswith('english') and 'source' not in h):
             cols['en'] = i
-        elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)', 'speaker jp', 'speaker ja'):
+        elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)', 'speaker jp', 'speaker ja', 'jp speaker'):
             cols.setdefault('spk_jp', i)
-        elif h in ('speaker (en)', 'speaker en'):
+        elif h in ('speaker (en)', 'speaker en', 'en speaker'):
             cols.setdefault('spk_en', i)
         elif h in ('file', 'script', 'scene', 'script file'):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)
-        elif h in ('kind', 'type'):
+        elif h in ('kind', 'type', 'kind / alignment'):
             cols.setdefault('kind', i)
         elif h in ('notes', 'note'):
             cols.setdefault('notes', i)
@@ -110,6 +120,11 @@ def clean_text(s):
     s = re.sub(r'^\^g\d+[^\S\n]*\n?', '', s)
     s = CONTROL_CODE_RE.sub('', s)
     s = RUBY_RE.sub(r'\1', s)
+    s = RUBY_PIPE_RE.sub(r'\1', s)
+    s = RUBY_COLON_RE.sub(r'\1', s)
+    s = RUBY_PREFIX_RE.sub('', s)
+    s = MARKUP_RE.sub('', s)
+    s = BREAK_RE.sub('\n', s)
     lines = [ln.strip(' \t　') for ln in s.split('\n')]
     return '\n'.join(ln for ln in lines if ln).strip()
 
@@ -140,7 +155,7 @@ def pretty_chapter(name):
 
 def section_name(raw, fallback):
     name = str(raw or fallback).strip()
-    if '/' in name:  # data/script/userscript/01_OP/101_scene.txt -> 101_scene
+    if '/' in name and ' / ' not in name:  # data/script/userscript/01_OP/101_scene.txt -> 101_scene
         name = name.rsplit('/', 1)[1]
         if name.lower().endswith('.txt'):
             name = name[:-4]
@@ -186,7 +201,11 @@ def convert(path, script_id):
                 continue
             jp_raw = cell(row, cols, 'jp')
             en_raw = cell(row, cols, 'en')
+            # "Chapter title (T_CALL)", "Choice; branches to 0004" -> the bare kind
+            kind_raw = kind_raw.split(';')[0]
             note = str(cell(row, cols, 'notes') or '').strip()
+            if note.startswith('Voice: '):  # a voice file id, not a note for readers
+                note = ''
             e = {'row': rownum, 'raw': row, 'kind': kind_raw, 'jp_raw': jp_raw,
                  'jp': clean_text(jp_raw), 'en': clean_text(en_raw), 'note': note, 'extra': []}
             m = COMBINED_RE.search(note) if not e['en'] else None
