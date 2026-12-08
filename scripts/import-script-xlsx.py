@@ -63,6 +63,10 @@ KIND_MAP = {
     'system': 'u',
 }
 
+# "Voice: x", "Voice i1561.wav", "2 display fragments joined"
+TECH_NOTE_RE = re.compile(r'^(?:Voice: |Voice \S+\.wav$|\d+ display fragments joined$|'
+                          r'Next scenes: |Target: \*|Localized script literal$)')
+
 # Ruby markup ≪base／reading≫ -> base
 RUBY_RE = re.compile(r'≪([^／≫]*)／[^≫]*≫')
 # Other ruby styles: \{base|reading}, {base:reading}, <12reading>base and [reading]base
@@ -75,6 +79,8 @@ RUBY_PREFIX_RE = re.compile(r'<\d+[぀-ヿ　 ]+>|\[\d*[぀-ヿ　 ]+\]')
 MARKUP_RE = re.compile(r'</?size(?:=[^>]*)?>|%(?:p-?\d*|f[^;%\n]{0,20}|\d+);'
                        r'|@(?:cmd|muf|se|bt|by|hy|[tdbwfiog])\d*(?![a-z])'
                        r'|\[,\*\d+,*\]|\[(?:L(?::\d+)?|#|0\d{1,3}|1\d00)\]|_w\d+(?:_p)?')
+# Save-slot number placeholder: \z[_iw202]
+SLOT_RE = re.compile(r'\\z\[_iw\d+\]')
 # Forced line break written as _n
 BREAK_RE = re.compile(r'_n')
 # Per-line engine ids in a "Label" column are not section headings
@@ -103,7 +109,7 @@ def find_columns(header):
             cols.setdefault('spk_jp', i)
         elif h in ('speaker (en)', 'speaker en', 'en speaker'):
             cols.setdefault('spk_en', i)
-        elif h in ('file', 'script', 'scene', 'script file'):
+        elif h in ('file', 'script', 'scene', 'script file', 'scene label'):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)
@@ -126,6 +132,7 @@ def clean_text(s):
     s = RUBY_COLON_RE.sub(r'\1', s)
     s = RUBY_GLOSS_RE.sub(r'\1 (\2)', s)
     s = RUBY_PREFIX_RE.sub('', s)
+    s = SLOT_RE.sub('#', s)
     s = MARKUP_RE.sub('', s)
     s = BREAK_RE.sub('\n', s)
     lines = [ln.strip(' \t　') for ln in s.split('\n')]
@@ -134,7 +141,8 @@ def clean_text(s):
 
 def speaker_from_tag(raw_tag, jp_text):
     """Returns (speaker or '', is_narration)."""
-    tag = str(raw_tag or '').strip()
+    # "true name@name shown on screen" -> the shown name
+    tag = str(raw_tag or '').strip().rsplit('@', 1)[-1]
     m = SPEAKER_CODE_RE.match(tag) or SPEAKER_CODE_RE.match(str(jp_text or ''))
     if m:
         code = m.group(1)
@@ -207,8 +215,8 @@ def convert(path, script_id):
             # "Chapter title (T_CALL)", "Choice; branches to 0004" -> the bare kind
             kind_raw = kind_raw.split(';')[0]
             note = str(cell(row, cols, 'notes') or '').strip()
-            if note.startswith('Voice: '):  # a voice file id, not a note for readers
-                note = ''
+            # Drop voice ids and extraction details, which are not notes for readers
+            note = '; '.join(p for p in note.split('; ') if not TECH_NOTE_RE.match(p))
             e = {'row': rownum, 'raw': row, 'kind': kind_raw, 'jp_raw': jp_raw,
                  'jp': clean_text(jp_raw), 'en': clean_text(en_raw), 'note': note, 'extra': []}
             m = COMBINED_RE.search(note) if not e['en'] else None

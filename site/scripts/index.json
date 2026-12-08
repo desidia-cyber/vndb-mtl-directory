@@ -89,6 +89,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "anekouji-naoko",
+   "vid": "v16066",
+   "title": "Anekouji Naoko to Gin'iro no Shinigami",
+   "releases": [
+    "r172142"
+   ],
+   "note": "",
+   "lines": 18446,
+   "chapters": 19,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
+  },
+  {
    "id": "anthurium",
    "vid": "v67527",
    "title": "Anthurium -i entrust to you-",
@@ -377,6 +390,19 @@
    ],
    "url": "https://mao-tls.github.io/fate-stay-night/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "fushigi-densha",
+   "vid": "v7272",
+   "title": "Fushigi Densha",
+   "releases": [
+    "r172176"
+   ],
+   "note": "",
+   "lines": 10344,
+   "chapters": 9,
+   "added": "2026-12-08",
+   "updated": "2026-12-08"
   },
   {
    "id": "gekkou-no-carnevale",
@@ -877,7 +903,7 @@
    "lines": 33293,
    "chapters": 13,
    "added": "2026-12-07",
-   "updated": "2026-12-07"
+   "updated": "2026-12-08"
   },
   {
    "id": "rui-wa-tomo-o-yobu",
