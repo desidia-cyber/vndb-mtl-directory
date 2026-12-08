@@ -1,5 +1,7 @@
 {
   "_comment": "Manual AI/MTL model overrides. Add release IDs under 'releases' (e.g. \"r171150\": [\"DeepSeek 4.1\"]) or VN IDs under 'vns' (e.g. \"v1278\": [\"GPT-6 Astra\"]). Committing changes to main automatically rebuilds and deploys the website.",
-  "releases": {},
+  "releases": {
+    "r163816": ["Gemini 3.8 Flash"]
+  },
   "vns": {}
 }
