@@ -68,13 +68,15 @@ RUBY_RE = re.compile(r'≪([^／≫]*)／[^≫]*≫')
 # Other ruby styles: \{base|reading}, {base:reading}, <12reading>base and [reading]base
 RUBY_PIPE_RE = re.compile(r'(?:\\)?\{([^|{}]*)\|[^{}]*\}')
 RUBY_COLON_RE = re.compile(r'\{([^:{}\n]+):[^:{}\x00-\x7f]+\}')
+# English {base:gloss} carries a double meaning, so both halves are kept
+RUBY_GLOSS_RE = re.compile(r'\{([^:{}]+):([^:{}]+)\}(?: (?=[.,;!?]))?')
 RUBY_PREFIX_RE = re.compile(r'<\d+[぀-ヿ　 ]+>|\[\d*[぀-ヿ　 ]+\]')
 # Inline layout codes: <size=92%>, %p-1; %fuser; %95; and @t20 @d1 @w1 @i00 ...
 MARKUP_RE = re.compile(r'</?size(?:=[^>]*)?>|%(?:p-?\d*|f[^;%\n]{0,20}|\d+);'
                        r'|@(?:cmd|muf|se|bt|by|hy|[tdbwfiog])\d*(?![a-z])'
-                       r'|\[,\*\d+,*\]|\[(?:L(?::\d+)?|#|0\d{1,3}|1[01]00)\]|_w\d+(?:_p)?')
+                       r'|\[,\*\d+,*\]|\[(?:L(?::\d+)?|#|0\d{1,3}|1\d00)\]|_w\d+(?:_p)?')
 # Forced line break written as _n
-BREAK_RE = re.compile(r'(?<![A-Za-z0-9])_n')
+BREAK_RE = re.compile(r'_n')
 # Per-line engine ids in a "Label" column are not section headings
 LABEL_ID_RE = re.compile(r'^label\d+$', re.I)
 # "See English on row 23; this JP fragment is combined in the patch."
@@ -122,6 +124,7 @@ def clean_text(s):
     s = RUBY_RE.sub(r'\1', s)
     s = RUBY_PIPE_RE.sub(r'\1', s)
     s = RUBY_COLON_RE.sub(r'\1', s)
+    s = RUBY_GLOSS_RE.sub(r'\1 (\2)', s)
     s = RUBY_PREFIX_RE.sub('', s)
     s = MARKUP_RE.sub('', s)
     s = BREAK_RE.sub('\n', s)
