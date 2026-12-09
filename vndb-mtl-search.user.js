@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VNDB AI / MTL Translation Search & Filter
 // @namespace    https://vndb.org/
-// @version      1.1.0
+// @version      1.2.0
 // @description  Search and filter AI / Machine Translated (MTL) visual novels on vndb.org/v, combining with native VNDB filters without hammering VNDB servers.
 // @author       Community
 // @match        https://vndb.org/v*
@@ -424,12 +424,16 @@
 
   function injectStyles() {
     const style = document.createElement('style');
+    // Colours come from the CSS variables every VNDB skin defines on <html>
+    // (--maintext, --link, --border, --secbg, ...), so the panel follows
+    // whichever skin the user picked. Fallbacks match the default skin.
     style.textContent = `
       .mtl-panel {
         margin: 10px 0 6px;
         padding: 10px 12px;
-        border: 1px solid rgba(120, 160, 210, 0.35);
-        background: rgba(20, 40, 65, 0.28);
+        border: 1px solid var(--border, #258);
+        background: var(--boxbg, rgba(7, 28, 48, 0.74));
+        color: var(--maintext, #ddd);
         border-radius: 3px;
         font-size: 12px;
       }
@@ -442,11 +446,15 @@
       .mtl-row + .mtl-row {
         margin-top: 8px;
         padding-top: 8px;
-        border-top: 1px dashed rgba(120, 160, 210, 0.22);
+        border-top: 1px dashed var(--border, #258);
       }
       .mtl-title {
         font-weight: bold;
         letter-spacing: 0.2px;
+        color: var(--boxtitle, #258);
+      }
+      .mtl-panel strong {
+        color: var(--alttitle, inherit);
       }
       .mtl-panel label {
         display: inline-flex;
@@ -458,21 +466,25 @@
         font-size: 12px;
         padding: 2px 6px;
       }
+      .mtl-panel select option {
+        background: var(--secbg, #0d2741);
+        color: var(--maintext, #ddd);
+      }
       .mtl-btn {
         cursor: pointer;
-        border: 1px solid rgba(140, 180, 220, 0.45);
-        background: rgba(45, 90, 140, 0.45);
-        color: inherit;
+        border: 1px solid var(--secborder, #35a);
+        background: var(--boxbg, rgba(7, 28, 48, 0.74));
+        color: var(--maintext, #ddd);
         border-radius: 2px;
         padding: 3px 8px !important;
       }
-      .mtl-btn:hover {
-        background: rgba(60, 120, 185, 0.65);
+      .mtl-btn:hover, .mtl-btn:focus {
+        background: var(--secbg, #0d2741);
       }
       .mtl-btn-primary {
         font-weight: bold;
-        border-color: rgba(110, 185, 255, 0.7);
-        background: rgba(40, 110, 180, 0.65);
+        border-color: var(--link, #7bd);
+        color: var(--link, #7bd);
       }
       .mtl-badge {
         display: inline-block;
@@ -499,14 +511,14 @@
         opacity: 0.9;
       }
       .mtl-status.err {
-        color: #ff8a8a;
+        color: var(--standout, #e44);
       }
       .mtl-drawer {
         display: none;
         margin-top: 8px;
         padding: 8px 10px;
-        background: rgba(0, 0, 0, 0.22);
-        border: 1px solid rgba(120, 160, 210, 0.25);
+        background: var(--secbg, #0d2741);
+        border: 1px solid var(--secborder, #35a);
         border-radius: 2px;
       }
       .mtl-drawer.open {
@@ -516,13 +528,14 @@
         cursor: pointer;
         background: none;
         border: none;
-        color: inherit;
+        color: var(--link, inherit);
         padding: 0 6px;
         font: inherit;
       }
       .mtl-pager-btn.active {
         font-weight: bold;
         text-decoration: underline;
+        color: var(--maintext, inherit);
       }
     `;
     document.head.appendChild(style);
