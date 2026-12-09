@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         VNDB AI / MTL Translation Search & Filter
 // @namespace    https://vndb.org/
-// @version      1.2.0
+// @version      1.2.1
 // @description  Search and filter AI / Machine Translated (MTL) visual novels on vndb.org/v, combining with native VNDB filters without hammering VNDB servers.
 // @author       Community
 // @match        https://vndb.org/v*
@@ -523,6 +523,11 @@
       }
       .mtl-drawer.open {
         display: block;
+      }
+      /* Space between the icon columns so "Platforms" and "Human Langs" don't run together */
+      .mtl-results td.tc_plat, .mtl-results td.tc_lang {
+        padding-left: 10px;
+        padding-right: 10px;
       }
       .mtl-pager-btn {
         cursor: pointer;
@@ -1191,7 +1196,7 @@
     }).join('');
 
     browseArticle.innerHTML = `
-      <table class="stripe">
+      <table class="stripe mtl-results">
         <thead>
           <tr>
             <td class="tc_title">Title</td>
