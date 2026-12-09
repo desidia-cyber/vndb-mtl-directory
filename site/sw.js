@@ -48,29 +48,33 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    (async () => {
-      // Keep the current shell and the one before it (a page loaded from the old shell may
-      // still request its versioned assets), drop anything older.
-      const shells = (await caches.keys()).filter((k) => k.startsWith('shell-') && k !== SHELL);
-      await Promise.all(shells.slice(0, -1).map((k) => caches.delete(k)));
-      await self.clients.claim();
-      await reloadIfEpochChanged(shells.length > 0);
-    })()
-  );
+  const activated = (async () => {
+    // Keep the current shell and the one before it (a page loaded from the old shell may
+    // still request its versioned assets), drop anything older.
+    const shells = (await caches.keys()).filter((k) => k.startsWith('shell-') && k !== SHELL);
+    await Promise.all(shells.slice(0, -1).map((k) => caches.delete(k)));
+    await self.clients.claim();
+    return epochWentUp(shells.length > 0);
+  })();
+  event.waitUntil(activated);
+  // Reload only once activation has finished: until then the browser holds back this worker's
+  // fetch events, so a reload started (and awaited) inside activation would wait forever.
+  activated.then((reload) => reload && reloadOpenTabs()).catch(() => {});
 });
 
-// Reload open tabs once when RELOAD_EPOCH went up. A visitor with no stored epoch but an older
-// shell cache ran a version from before the epoch existed (epoch 0); first-time visitors have
-// neither and are left alone.
-async function reloadIfEpochChanged(hadOlderShell) {
+// True once per RELOAD_EPOCH bump. A visitor with no stored epoch but an older shell cache ran
+// a version from before the epoch existed (epoch 0); first-time visitors have neither.
+async function epochWentUp(hadOlderShell) {
   const meta = await caches.open(META);
   const stored = await meta.match(EPOCH_KEY);
   const previous = stored ? Number(await stored.text()) || 0 : hadOlderShell ? 0 : RELOAD_EPOCH;
   await meta.put(EPOCH_KEY, new Response(String(RELOAD_EPOCH)));
-  if (previous >= RELOAD_EPOCH) return;
+  return previous < RELOAD_EPOCH;
+}
+
+async function reloadOpenTabs() {
   const clients = await self.clients.matchAll({ type: 'window' });
-  await Promise.all(clients.map((c) => c.navigate(c.url).catch(() => {})));
+  for (const c of clients) c.navigate(c.url).catch(() => {});
 }
 
 function changed(oldResp, newResp) {
