@@ -7,19 +7,28 @@
  *   told so they can swap in the new data without a reload.
  *
  * VERSION and PRECACHE are rewritten by scripts/optimize-site.mjs at deploy time.
+ *
+ * RELOAD_EPOCH: bump it by hand when a change makes pages opened from the previous version
+ * break (renamed files, changed data formats, ...). When the new worker takes over, every open
+ * tab that was running an older epoch is reloaded once, so nobody has to hard-refresh.
+ * This works even for tabs running old page code, because the worker does the reload itself.
  */
 const VERSION = 'dev';
+const RELOAD_EPOCH = 1;
 const PRECACHE = ['./', 'app.js', 'style.css', 'avatar-84.webp', 'favicon-48.png'];
 
 const SHELL = `shell-${VERSION}`;
 const DATA = 'data-v1';
+const META = 'meta';
+const EPOCH_KEY = 'reload-epoch';
 const DATA_WARM = ['data/first.json', 'data/catalog.json', 'data/tags.json', 'data/tag-desc.json', 'scripts/index.json'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const shell = await caches.open(SHELL);
-      await shell.addAll(PRECACHE);
+      // Bypass the HTTP cache so the page itself ('./', unversioned) is the new deploy's copy
+      await shell.addAll(PRECACHE.map((p) => new Request(p, { cache: 'reload' })));
       // Warm the data cache; these normally come straight from the HTTP cache the page just filled
       const data = await caches.open(DATA);
       await Promise.all(
@@ -46,9 +55,23 @@ self.addEventListener('activate', (event) => {
       const shells = (await caches.keys()).filter((k) => k.startsWith('shell-') && k !== SHELL);
       await Promise.all(shells.slice(0, -1).map((k) => caches.delete(k)));
       await self.clients.claim();
+      await reloadIfEpochChanged(shells.length > 0);
     })()
   );
 });
+
+// Reload open tabs once when RELOAD_EPOCH went up. A visitor with no stored epoch but an older
+// shell cache ran a version from before the epoch existed (epoch 0); first-time visitors have
+// neither and are left alone.
+async function reloadIfEpochChanged(hadOlderShell) {
+  const meta = await caches.open(META);
+  const stored = await meta.match(EPOCH_KEY);
+  const previous = stored ? Number(await stored.text()) || 0 : hadOlderShell ? 0 : RELOAD_EPOCH;
+  await meta.put(EPOCH_KEY, new Response(String(RELOAD_EPOCH)));
+  if (previous >= RELOAD_EPOCH) return;
+  const clients = await self.clients.matchAll({ type: 'window' });
+  await Promise.all(clients.map((c) => c.navigate(c.url).catch(() => {})));
+}
 
 function changed(oldResp, newResp) {
   const a = oldResp.headers;

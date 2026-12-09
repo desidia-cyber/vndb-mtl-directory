@@ -15,6 +15,7 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
    - `site/data/tags.json` / `site/data/tag-desc.json` — tag tree, and tag descriptions (loaded last)
    - `site/data/mtl-index.json` — compact index compatible with the optional userscript
 3. [`scripts/optimize-site.mjs`](./scripts/optimize-site.mjs) minifies the JS/CSS (esbuild), inlines the CSS into the page, and stamps the service worker with the build version.
+   - If a change breaks tabs still running the previous version (renamed files, new data formats), bump `RELOAD_EPOCH` in [`site/sw.js`](./site/sw.js). Open tabs then reload once on their own when the new version arrives, so visitors don't need to hard-refresh.
 4. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
 5. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
 
