@@ -40,6 +40,9 @@ jobs:
       - name: Optimize site for slow connections (minify, inline CSS, stamp service worker)
         run: node scripts/optimize-site.mjs --site-dir site
 
+      - name: Compress script files to fit the Pages size limit
+        run: node scripts/compress-scripts.mjs --site-dir site
+
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 

@@ -1926,6 +1926,7 @@
      Data: scripts/index.json (small, loaded with the page)
            scripts/<id>/meta.json (chapter + scene outline, loaded on open)
            scripts/<id>/cNN-KK.json (scenes in ~96 KB chunks, loaded on demand)
+           (both published as .json.gz; see fetchScriptJson)
      Line tuple: [kind, speakerJP, japanese, speakerEN, english, note?]
        kind: n narration · d dialogue · c choice · u UI / system text · s date · h section label
      ========================================================================== */
@@ -1992,8 +1993,22 @@
       return resp.json();
     }
 
+    // Script files are published gzip-compressed (scripts/compress-scripts.mjs) to stay under
+    // GitHub Pages' 1 GB limit; a local checkout serves the plain .json files instead.
+    async function fetchScriptJson(rel) {
+      let resp = await fetch(`scripts/${rel}.gz`);
+      if (resp.status === 404) resp = await fetch(`scripts/${rel}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} loading scripts/${rel}`);
+      const buf = new Uint8Array(await resp.arrayBuffer());
+      // Decompress unless the server already did (gzip files start with 1f 8b)
+      if (buf[0] === 0x1f && buf[1] === 0x8b) {
+        return new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+      }
+      return JSON.parse(new TextDecoder().decode(buf));
+    }
+
     async function loadMeta(entry) {
-      if (!metaCache.has(entry.id)) metaCache.set(entry.id, fetchJson(`scripts/${entry.id}/meta.json`));
+      if (!metaCache.has(entry.id)) metaCache.set(entry.id, fetchScriptJson(`${entry.id}/meta.json`));
       return metaCache.get(entry.id);
     }
 
@@ -2030,7 +2045,7 @@
 
     function loadFile(file) {
       if (!chapterCache.has(file)) {
-        const p = fetchJson(`scripts/${file}`).catch((err) => {
+        const p = fetchScriptJson(file).catch((err) => {
           chapterCache.delete(file);
           throw err;
         });
@@ -2561,7 +2576,7 @@
         }
         return;
       }
-      const m = (path || '').match(/\/scripts\/([^/]+)\/([^/]+\.json)$/);
+      const m = (path || '').match(/\/scripts\/([^/]+)\/([^/]+\.json)(?:\.gz)?$/);
       if (!m) return;
       const [, id, file] = m;
       if (file === 'meta.json') {
