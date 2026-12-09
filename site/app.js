@@ -2945,6 +2945,8 @@
     }, 800);
   }
 
+  const SW_CHECK_MIN_GAP_MS = 5 * 60 * 1000; // at most one update check per 5 minutes
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator) || location.protocol !== 'https:') return;
     navigator.serviceWorker.addEventListener('message', (event) => {
@@ -2954,7 +2956,22 @@
       else if (/\/data\/tag-desc\.json$/.test(msg.path || '')) loadTagDescs(true);
       else if (/\/scripts\/.+\.json$/.test(msg.path || '')) ScriptReader.refreshUpdated(msg.path);
     });
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    navigator.serviceWorker
+      .register('sw.js')
+      .then((reg) => {
+        // Browsers only look for a new sw.js when a page is opened, so a tab left open would not
+        // get a new deploy (or its one-time reload, see RELOAD_EPOCH in sw.js) until then. Also
+        // check when the visitor comes back to the tab, and hourly while it stays in view.
+        let lastCheck = Date.now();
+        const check = () => {
+          if (document.visibilityState !== 'visible' || Date.now() - lastCheck < SW_CHECK_MIN_GAP_MS) return;
+          lastCheck = Date.now();
+          reg.update().catch(() => {});
+        };
+        document.addEventListener('visibilitychange', check);
+        setInterval(check, 60 * 60 * 1000);
+      })
+      .catch(() => {});
   }
 
   async function init() {
