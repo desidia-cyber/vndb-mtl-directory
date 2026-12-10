@@ -265,6 +265,19 @@
    "updated": "2026-12-08"
   },
   {
+   "id": "dasaku",
+   "vid": "v14922",
+   "title": "Dasaku",
+   "releases": [
+    "r172302"
+   ],
+   "note": "",
+   "lines": 12597,
+   "chapters": 6,
+   "added": "2026-12-10",
+   "updated": "2026-12-10"
+  },
+  {
    "id": "dimension-totsu-lovers",
    "vid": "v60663",
    "title": "Dimension Totsu Lovers!!",
