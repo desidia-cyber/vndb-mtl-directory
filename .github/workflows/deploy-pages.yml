@@ -8,6 +8,7 @@ on:
     # so use off-peak minutes and run twice; the second run is a fallback if the first is late/skipped.
     - cron: '17 11 * * *'
     - cron: '43 14 * * *'
+    - cron: '37 18 * * *'
   workflow_dispatch:
 
 permissions:
