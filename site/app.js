@@ -346,6 +346,34 @@
   const EXT_ARROW = `<svg class="pill-ext" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"></path></svg>`;
 
   const SCRIPT_ICON = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="1.5"></rect><rect x="13.5" y="4" width="7.5" height="16" rx="1.5"></rect></svg>`;
+  const COMPARE_ICON = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4" width="5" height="16" rx="1.2"></rect><rect x="9.5" y="4" width="5" height="16" rx="1.2"></rect><rect x="16.5" y="4" width="5" height="16" rx="1.2"></rect></svg>`;
+
+  function localScriptsForVid(vid) {
+    return (state.scriptsByVid.get(vid) || []).filter((sc) => !sc.url);
+  }
+
+  function scriptModels(script, vn) {
+    const models = new Set();
+    if (!vn) return [];
+    for (const lo of Object.values(vn.mtl || {})) {
+      for (const rel of lo.r || []) {
+        if (!script.releases || !script.releases.length || script.releases.includes(rel[0])) {
+          getReleaseModels(rel).forEach((m) => models.add(m));
+        }
+      }
+    }
+    return [...models];
+  }
+
+  // Short distinguishing label when a VN has multiple scripts (e.g. "Patch v0.5.3", "Opus 5.5", "r168785")
+  function scriptShortLabel(script, vn) {
+    const m = (script.title || '').match(/\(([^()]{2,36})\)\s*$/);
+    if (m && (!vn || !vn.t || !vn.t.includes(m[0]))) return m[1].trim();
+    const mods = scriptModels(script, vn);
+    if (mods.length) return mods.slice(0, 2).join(' / ');
+    if (script.releases && script.releases.length) return script.releases[0];
+    return script.id;
+  }
 
   // Tooltip that says exactly which English translation a script compares and where it opens
   function scriptTitle(script) {
@@ -359,18 +387,37 @@
   }
 
   // One pill per script. External ones name the site they open; in-site ones open the reader.
-  function scriptPill(script, cls = '') {
+  function scriptPill(script, cls = '', shortTag = '') {
+    const src = script.url ? script.source || 'external' : shortTag;
+    const tagHtml = src ? `<span class="pill-src">${esc(src)}</span>` : '';
     const label = script.url
-      ? `JP ⇄ EN script<span class="pill-src">${esc(script.source || 'external')}</span>${EXT_ARROW}`
-      : 'JP ⇄ EN script';
+      ? `JP ⇄ EN script${tagHtml}${EXT_ARROW}`
+      : `JP ⇄ EN script${tagHtml}`;
     const icon = cls ? '' : SCRIPT_ICON;
     return script.url
       ? `<a class="pill pill-script ${cls}" href="${esc(script.url)}" target="_blank" rel="noopener" title="${esc(scriptTitle(script))}">${icon}${label}</a>`
       : `<button type="button" class="pill pill-script ${cls}" data-script="${esc(script.id)}" title="${esc(scriptTitle(script))}">${icon}${label}</button>`;
   }
 
-  function scriptPillSm(scripts) {
-    return (scripts || []).map((sc) => scriptPill(sc, 'pill-script-sm')).join('');
+  function compareScriptsPill(localScripts, cls = '') {
+    if (!localScripts || localScripts.length < 2) return '';
+    const icon = cls ? '' : COMPARE_ICON;
+    const text = cls ? 'Compare' : 'Compare scripts';
+    const tip = `Compare ${localScripts.length} English translations of this VN side by side alongside the Japanese script.`;
+    return `<button type="button" class="pill pill-compare ${cls}" data-compare="${esc(localScripts[0].id)},${esc(localScripts[1].id)}" title="${esc(tip)}">${icon}${text}</button>`;
+  }
+
+  function scriptPillsForVn(vn, cls = '') {
+    const all = state.scriptsByVid.get(vn.id) || [];
+    if (!all.length) return '';
+    const multi = all.length > 1;
+    const pills = all.map((sc) => scriptPill(sc, cls, multi && !sc.url ? scriptShortLabel(sc, vn) : '')).join('');
+    const local = all.filter((sc) => !sc.url);
+    return pills + compareScriptsPill(local, cls);
+  }
+
+  function scriptPillSm(vn) {
+    return scriptPillsForVn(vn, 'pill-script-sm');
   }
 
   // Small marker on the release row whose English a script compares
@@ -1067,7 +1114,7 @@
 
         const lenHtml = vn.len && LENGTH_LABELS[vn.len] ? `<span class="pill">${LENGTH_LABELS[vn.len]}</span>` : '';
         const dateHtml = vn.rel ? `<span class="pill">${formatIntDate(vn.rel)}</span>` : '';
-        const scriptHtml = (state.scriptsByVid.get(vn.id) || []).map((sc) => scriptPill(sc)).join('');
+        const scriptHtml = scriptPillsForVn(vn);
 
         const tagsHtml = (vn.tg || [])
           .slice(0, 7)
@@ -1198,6 +1245,12 @@
     el.container.querySelectorAll('[data-script]').forEach((btn) => {
       btn.addEventListener('click', () => ScriptReader.open(btn.dataset.script));
     });
+    el.container.querySelectorAll('[data-compare]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const [idA, idB] = (btn.dataset.compare || '').split(',');
+        if (idA && idB) ScriptReader.openCompare(idA, idB);
+      });
+    });
     el.container.querySelectorAll('.model-badge').forEach((btn) => {
       btn.addEventListener('click', () => {
         const m = btn.dataset.model;
@@ -1265,7 +1318,7 @@
             <td>
               <a href="https://vndb.org/${esc(vn.id)}" target="_blank" rel="noopener" style="font-weight:600">${esc(vn.t)}</a>
               ${vn.ot ? `<div style="font-size:11px;color:var(--muted)">${esc(vn.ot)}</div>` : ''}
-              ${scriptPillSm(state.scriptsByVid.get(vn.id))}
+              ${scriptPillSm(vn)}
             </td>
             <td>${vn.r > 0 ? `<strong>${(vn.r / 100).toFixed(2)}</strong> <span style="color:var(--muted)">(${vn.vc})</span>` : '—'}</td>
             <td>${vn.len && LENGTH_LABELS[vn.len] ? LENGTH_LABELS[vn.len].split(' ')[0] : '—'}</td>
@@ -1940,6 +1993,9 @@
     const r = {
       entry: null,
       meta: null,
+      cmpEntry: null,
+      cmpMeta: null,
+      cmpMap: null,
       ch: 0,
       sec: 0,
       query: '',
@@ -1957,8 +2013,13 @@
       n = {
         root: document.getElementById('script-reader'),
         cover: document.getElementById('sr-cover'),
+        eyebrow: document.getElementById('sr-eyebrow'),
         title: document.getElementById('sr-title'),
         sub: document.getElementById('sr-sub'),
+        modeWrap: document.getElementById('sr-mode-wrap'),
+        modeBtns: [...document.querySelectorAll('#script-reader [data-sr-mode]')],
+        compareBar: document.getElementById('sr-compare-bar'),
+        columns: document.getElementById('sr-columns'),
         close: document.getElementById('sr-close'),
         chapter: document.getElementById('sr-chapter'),
         section: document.getElementById('sr-section'),
@@ -2014,16 +2075,60 @@
 
     // Where a scene lives: newer imports store scenes in ~96 KB chunk files (sec.f / sec.o),
     // older ones in one file per chapter.
+    function secRefFor(meta, ci, si) {
+      const ch = meta && meta.chapters[ci];
+      const s = ch && ch.sections[si];
+      if (!s) return { file: '', o: 0 };
+      return s.f ? { file: s.f, o: s.o } : { file: ch.file, o: si };
+    }
+
     function secRef(ci, si) {
-      const ch = r.meta.chapters[ci];
-      const s = ch.sections[si];
-      return s && s.f ? { file: s.f, o: s.o } : { file: ch.file, o: si };
+      return secRefFor(r.meta, ci, si);
+    }
+
+    async function loadSectionFor(meta, ci, si) {
+      const ref = secRefFor(meta, ci, si);
+      if (!ref.file) return null;
+      const data = await loadFile(ref.file);
+      return data.sections[ref.o];
     }
 
     async function loadSection(ci, si) {
-      const ref = secRef(ci, si);
-      const data = await loadFile(ref.file);
-      return data.sections[ref.o];
+      return loadSectionFor(r.meta, ci, si);
+    }
+
+    function sectionStem(name) {
+      return String(name || '')
+        .toLowerCase()
+        .replace(/\.[a-z0-9]{1,5}$/, '');
+    }
+
+    function buildCmpMap(metaB) {
+      const byName = new Map();
+      const byStem = new Map();
+      (metaB.chapters || []).forEach((ch, ci) => {
+        (ch.sections || []).forEach((s, si) => {
+          const key = String(s.name || '').toLowerCase();
+          if (key && !byName.has(key)) byName.set(key, { ci, si });
+          const stem = sectionStem(s.name);
+          if (stem) byStem.set(stem, byStem.has(stem) ? null : { ci, si });
+        });
+      });
+      return { byName, byStem };
+    }
+
+    function matchSectionB(ci, si) {
+      if (!r.cmpMeta || !r.cmpMap) return null;
+      const secA = r.meta && r.meta.chapters[ci] && r.meta.chapters[ci].sections[si];
+      if (!secA) return null;
+      const key = String(secA.name || '').toLowerCase();
+      if (r.cmpMap.byName.has(key)) return r.cmpMap.byName.get(key);
+      const stemHit = r.cmpMap.byStem.get(sectionStem(secA.name));
+      if (stemHit) return stemHit;
+      // Positional fallback when chapter & section counts align
+      const chB = r.cmpMeta.chapters[ci];
+      if (chB && chB.sections && chB.sections[si]) return { ci, si };
+      return null;
     }
 
     // Fetch the next scene's chunk in the background so "next" is instant on slow connections
@@ -2036,9 +2141,18 @@
         si = 0;
       }
       if (ci >= chs.length) return;
+      const files = [];
       const ref = secRef(ci, si);
-      if (!ref.file || chapterCache.has(ref.file)) return;
-      const run = () => loadFile(ref.file).catch(() => {});
+      if (ref.file && !chapterCache.has(ref.file)) files.push(ref.file);
+      if (r.cmpEntry && r.cmpMeta) {
+        const hitB = matchSectionB(ci, si);
+        if (hitB) {
+          const refB = secRefFor(r.cmpMeta, hitB.ci, hitB.si);
+          if (refB.file && !chapterCache.has(refB.file)) files.push(refB.file);
+        }
+      }
+      if (!files.length) return;
+      const run = () => files.forEach((f) => loadFile(f).catch(() => {}));
       if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 3000 });
       else setTimeout(run, 1200);
     }
@@ -2113,6 +2227,237 @@
           <div class="sr-cell sr-en" lang="en">${tag}${spk(spkEn)}<div class="sr-text">${fmt(en, q) || '<span class="sr-empty">(untranslated)</span>'}</div></div>
           ${note ? `<div class="sr-note">${esc(note)}</div>` : ''}
         </div>`;
+    }
+
+    // ---- side-by-side line alignment --------------------------------------
+    function normJp(s) {
+      return String(s || '')
+        .replace(/《[^》]{1,30}》/g, '')
+        .replace(/\[[^\]]{1,30}\]/g, '')
+        .replace(/<[^>]{1,30}>/g, '')
+        .replace(/[\s\u3000]+/g, '');
+    }
+
+    // Align two scripts' lines for the same scene by normalized Japanese text.
+    // Patience-style unique anchors keep alignment locked even when one patch adds/splits boxes.
+    function alignLines(rawA, rawB) {
+      if (!rawB || !rawB.length) {
+        return (rawA || []).map((line) => (line[0] === 'h' ? { h: line } : { a: [line], b: [] }));
+      }
+      const A = [];
+      const headingsBefore = new Map();
+      let pendingH = [];
+      for (const l of rawA || []) {
+        if (l[0] === 'h') pendingH.push(l);
+        else {
+          if (pendingH.length) {
+            headingsBefore.set(A.length, pendingH);
+            pendingH = [];
+          }
+          A.push(l);
+        }
+      }
+      const trailingH = pendingH;
+      const B = (rawB || []).filter((l) => l[0] !== 'h');
+      const kA = A.map((l) => normJp(l[2]));
+      const kB = B.map((l) => normJp(l[2]));
+
+      const cA = new Map();
+      const cB = new Map();
+      kA.forEach((k, i) => {
+        if (k) cA.set(k, cA.has(k) ? -1 : i);
+      });
+      kB.forEach((k, j) => {
+        if (k) cB.set(k, cB.has(k) ? -1 : j);
+      });
+      const pairs = [];
+      for (const [k, i] of cA) {
+        if (i >= 0 && cB.get(k) >= 0) pairs.push([i, cB.get(k)]);
+      }
+      pairs.sort((x, y) => x[0] - y[0]);
+
+      // Longest Increasing Subsequence on B indices
+      const tails = [];
+      const prev = new Array(pairs.length).fill(-1);
+      const tailIdx = [];
+      for (let idx = 0; idx < pairs.length; idx++) {
+        const j = pairs[idx][1];
+        let lo = 0;
+        let hi = tails.length;
+        while (lo < hi) {
+          const mid = (lo + hi) >> 1;
+          if (tails[mid] < j) lo = mid + 1;
+          else hi = mid;
+        }
+        tails[lo] = j;
+        tailIdx[lo] = idx;
+        if (lo > 0) prev[idx] = tailIdx[lo - 1];
+      }
+      const anchors = [];
+      for (let cur = tailIdx[tails.length - 1]; cur !== undefined && cur >= 0; cur = prev[cur]) {
+        anchors.push(pairs[cur]);
+      }
+      anchors.reverse();
+      anchors.push([A.length, B.length]);
+
+      const out = [];
+      const flushHeadings = (idx) => {
+        const hs = headingsBefore.get(idx);
+        if (hs) {
+          hs.forEach((h) => out.push({ h }));
+          headingsBefore.delete(idx);
+        }
+      };
+      let ai = 0;
+      let bi = 0;
+      for (const [ta, tb] of anchors) {
+        while (ai < ta || bi < tb) {
+          if (ai < ta && bi < tb) {
+            if (kA[ai] === kB[bi]) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai]], b: [B[bi]] });
+              ai += 1;
+              bi += 1;
+              continue;
+            }
+            if (bi + 1 < tb && kA[ai] && kA[ai] === kB[bi] + kB[bi + 1]) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai]], b: [B[bi], B[bi + 1]] });
+              ai += 1;
+              bi += 2;
+              continue;
+            }
+            if (ai + 1 < ta && kB[bi] && kA[ai] + kA[ai + 1] === kB[bi]) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai], A[ai + 1]], b: [B[bi]] });
+              ai += 2;
+              bi += 1;
+              continue;
+            }
+            let foundA = -1;
+            let foundB = -1;
+            for (let d = 1; d <= 6 && bi + d < tb; d++) {
+              if (kA[ai] && kA[ai] === kB[bi + d]) {
+                foundB = d;
+                break;
+              }
+            }
+            for (let d = 1; d <= 6 && ai + d < ta; d++) {
+              if (kB[bi] && kA[ai + d] === kB[bi]) {
+                foundA = d;
+                break;
+              }
+            }
+            if (foundB > 0 && (foundA < 0 || foundB <= foundA)) {
+              out.push({ a: [], b: [B[bi]] });
+              bi += 1;
+              continue;
+            }
+            if (foundA > 0) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai]], b: [] });
+              ai += 1;
+              continue;
+            }
+            if (ta - ai === tb - bi) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai]], b: [B[bi]] });
+              ai += 1;
+              bi += 1;
+              continue;
+            }
+            if (ta - ai > tb - bi) {
+              flushHeadings(ai);
+              out.push({ a: [A[ai]], b: [] });
+              ai += 1;
+            } else {
+              out.push({ a: [], b: [B[bi]] });
+              bi += 1;
+            }
+          } else if (ai < ta) {
+            flushHeadings(ai);
+            out.push({ a: [A[ai]], b: [] });
+            ai += 1;
+          } else {
+            out.push({ a: [], b: [B[bi]] });
+            bi += 1;
+          }
+        }
+        if (ta < A.length) {
+          flushHeadings(ta);
+          out.push({ a: [A[ta]], b: [B[tb]] });
+          ai = ta + 1;
+          bi = tb + 1;
+        }
+      }
+      trailingH.forEach((h) => out.push({ h }));
+      return out;
+    }
+
+    function cmpRowMatches(row, q) {
+      if (!q) return true;
+      if (row.h) return false;
+      return row.a.some((l) => lineMatches(l, q)) || row.b.some((l) => lineMatches(l, q));
+    }
+
+    function compareRowHtml(row, num, q, labelA, labelB, extraAttr = '') {
+      if (row.h) {
+        const [, , rawJp, , rawEn] = row.h;
+        return `<div class="sr-divider"><span>${fmt(reflow(rawJp, true) || reflow(rawEn, false), q)}</span></div>`;
+      }
+      const jpLines = row.a.length ? row.a : row.b;
+      const kind = (jpLines[0] && jpLines[0][0]) || 'n';
+      const tag = KIND_LABEL[kind] ? `<span class="sr-kind">${KIND_LABEL[kind]}</span>` : '';
+      const spk = (s) => (s ? `<div class="sr-spk${s[0] === '#' ? ' sr-spk-id' : ''}">${fmt(s, q)}</div>` : '');
+      const renderJpLines = (lines) =>
+        lines
+          .map(
+            (l) =>
+              `<div class="sr-sub-line">${spk(l[1])}<div class="sr-text">${fmt(reflow(l[2], true), q) || '<span class="sr-empty">—</span>'}</div></div>`
+          )
+          .join('');
+      const renderEnLines = (lines) => {
+        if (!lines.length) return '<div class="sr-text"><span class="sr-empty">(not in this script)</span></div>';
+        return lines
+          .map(
+            (l) =>
+              `<div class="sr-sub-line">${spk(l[3])}<div class="sr-text">${fmt(reflow(l[4], false), q) || '<span class="sr-empty">(untranslated)</span>'}</div></div>`
+          )
+          .join('');
+      };
+      const notes = [];
+      for (const l of row.a) if (l[5]) notes.push(`${labelA}: ${l[5]}`);
+      for (const l of row.b) if (l[5]) notes.push(`${labelB}: ${l[5]}`);
+      const onlyOne = !row.a.length || !row.b.length;
+      return `
+        <div class="sr-line k-${esc(kind)}${onlyOne ? ' sr-only-one' : ''}${num === r.focusLine ? ' sr-focus' : ''}" data-line="${num}" ${extraAttr}>
+          <a class="sr-num" href="#" data-line-link="${num}" title="Copy a link to this line">${num}</a>
+          <div class="sr-cell sr-jp" lang="ja">${tag}${renderJpLines(jpLines)}</div>
+          <div class="sr-cell sr-en sr-en-a" lang="en"><div class="sr-cell-label"><i class="sr-dot sr-dot-a"></i>${esc(labelA)}</div>${tag}${renderEnLines(row.a)}</div>
+          <div class="sr-cell sr-en sr-en-b" lang="en"><div class="sr-cell-label"><i class="sr-dot sr-dot-b"></i>${esc(labelB)}</div>${tag}${renderEnLines(row.b)}</div>
+          ${notes.length ? `<div class="sr-note">${esc(notes.join(' · '))}</div>` : ''}
+        </div>`;
+    }
+
+    function renderColumns() {
+      const x = nodes();
+      if (!r.cmpEntry) {
+        x.columns.innerHTML = '<span></span><span>Japanese</span><span>English</span>';
+        return;
+      }
+      const vn = state.vns.find((v) => v.id === r.entry.vid);
+      const labelA = scriptShortLabel(r.entry, vn);
+      const labelB = scriptShortLabel(r.cmpEntry, vn);
+      const relA = (r.entry.releases || [])[0];
+      const relB = (r.cmpEntry.releases || [])[0];
+      const tagA = relA && relA !== labelA ? ` <span class="sr-col-tag">${esc(relA)}</span>` : '';
+      const tagB = relB && relB !== labelB ? ` <span class="sr-col-tag">${esc(relB)}</span>` : '';
+      x.columns.innerHTML = `
+        <span></span>
+        <span>Japanese</span>
+        <span class="sr-col-head" title="${esc(r.entry.title || labelA)}"><i class="sr-dot sr-dot-a"></i>${esc(labelA)}${tagA}</span>
+        <span class="sr-col-head" title="${esc(r.cmpEntry.title || labelB)}"><i class="sr-dot sr-dot-b"></i>${esc(labelB)}${tagB}</span>
+      `;
     }
 
     // ---- rendering ---------------------------------------------------------
@@ -2192,15 +2537,28 @@
       const x = nodes();
       const chMeta = r.meta.chapters[r.ch];
       x.body.innerHTML = '<div class="sr-loading">Loading script…</div>';
-      const want = `${r.ch}:${r.sec}`;
+      const cmpId = r.cmpEntry ? r.cmpEntry.id : '';
+      const want = `${r.entry.id}:${cmpId}:${r.ch}:${r.sec}`;
       let section;
+      let sectionB = null;
+      let hasMatchB = false;
       try {
-        section = await loadSection(r.ch, r.sec);
+        if (r.cmpEntry && r.cmpMeta) {
+          const hitB = matchSectionB(r.ch, r.sec);
+          hasMatchB = Boolean(hitB);
+          [section, sectionB] = await Promise.all([
+            loadSection(r.ch, r.sec),
+            hitB ? loadSectionFor(r.cmpMeta, hitB.ci, hitB.si).catch(() => null) : Promise.resolve(null),
+          ]);
+        } else {
+          section = await loadSection(r.ch, r.sec);
+        }
       } catch (err) {
         x.body.innerHTML = `<div class="sr-loading">Could not load this scene (${esc(err.message)}).</div>`;
         return;
       }
-      if (want !== `${r.ch}:${r.sec}`) return; // user moved on while this scene was loading
+      const nowCmpId = r.cmpEntry ? r.cmpEntry.id : '';
+      if (!r.entry || want !== `${r.entry.id}:${nowCmpId}:${r.ch}:${r.sec}`) return;
       if (!section) return;
       prefetchNext();
       const q = r.query.trim();
@@ -2208,18 +2566,39 @@
       let num = 0;
       let shown = 0;
       const html = [];
-      for (const line of section.lines) {
-        if (line[0] !== 'h') num += 1;
-        if (q && (line[0] === 'h' || !lineMatches(line, q))) continue;
-        if (line[0] !== 'h') shown += 1;
-        html.push(lineHtml(line, line[0] === 'h' ? 0 : num, hl));
+
+      if (r.cmpEntry) {
+        const vn = state.vns.find((v) => v.id === r.entry.vid);
+        const labelA = scriptShortLabel(r.entry, vn);
+        const labelB = scriptShortLabel(r.cmpEntry, vn);
+        const rows = alignLines(section.lines, sectionB ? sectionB.lines : null);
+        for (const row of rows) {
+          if (!row.h) num += 1;
+          if (q && !cmpRowMatches(row, q)) continue;
+          if (!row.h) shown += 1;
+          html.push(compareRowHtml(row, row.h ? 0 : num, hl, labelA, labelB));
+        }
+        x.body.innerHTML =
+          html.join('') ||
+          `<div class="sr-loading">No lines in this scene match “${esc(q)}”. Try <button type="button" class="link-inline" data-sr-search-all>searching the whole script</button>.</div>`;
+        const bNote = !hasMatchB || !sectionB ? ` · not in ${labelB}` : '';
+        x.status.textContent = q
+          ? `${shown.toLocaleString()} of ${num.toLocaleString()} aligned lines in this scene match`
+          : `${chMeta.name} › ${section.name} · ${num.toLocaleString()} aligned lines${bNote}`;
+      } else {
+        for (const line of section.lines) {
+          if (line[0] !== 'h') num += 1;
+          if (q && (line[0] === 'h' || !lineMatches(line, q))) continue;
+          if (line[0] !== 'h') shown += 1;
+          html.push(lineHtml(line, line[0] === 'h' ? 0 : num, hl));
+        }
+        x.body.innerHTML =
+          html.join('') ||
+          `<div class="sr-loading">No lines in this scene match “${esc(q)}”. Try <button type="button" class="link-inline" data-sr-search-all>searching the whole script</button>.</div>`;
+        x.status.textContent = q
+          ? `${shown.toLocaleString()} of ${num.toLocaleString()} lines in this scene match`
+          : `${chMeta.name} › ${section.name} · ${num.toLocaleString()} lines`;
       }
-      x.body.innerHTML =
-        html.join('') ||
-        `<div class="sr-loading">No lines in this scene match “${esc(q)}”. Try <button type="button" class="link-inline" data-sr-search-all>searching the whole script</button>.</div>`;
-      x.status.textContent = q
-        ? `${shown.toLocaleString()} of ${num.toLocaleString()} lines in this scene match`
-        : `${chMeta.name} › ${section.name} · ${num.toLocaleString()} lines`;
       const focus = r.focusLine ? x.body.querySelector(`.sr-line[data-line="${r.focusLine}"]`) : null;
       if (focus) focus.scrollIntoView({ block: 'center' });
       else if (scrollTop) x.body.scrollTop = 0;
@@ -2239,6 +2618,10 @@
       }
       const results = [];
       let total = 0;
+      const isCmp = Boolean(r.cmpEntry && r.cmpMeta);
+      const vn = state.vns.find((v) => v.id === r.entry.vid);
+      const labelA = isCmp ? scriptShortLabel(r.entry, vn) : '';
+      const labelB = isCmp ? scriptShortLabel(r.cmpEntry, vn) : '';
       x.body.innerHTML = '<div class="sr-loading">Searching…</div>';
 
       // Group scenes by the file they live in, in reading order, so each file is fetched once
@@ -2270,10 +2653,8 @@
                 ? `<div class="sr-divider sr-result-head"><span>${esc(r.meta.chapters[res.ci].name)} › ${esc(res.sec)}</span></div>`
                 : '';
             lastKey = key;
-            return (
-              head +
-              lineHtml(res.line, res.num, q, `data-jump="${res.ci}:${res.si}:${res.num}" title="Open this line in its scene"`)
-            );
+            const attr = `data-jump="${res.ci}:${res.si}:${res.num}" title="Open this line in its scene"`;
+            return head + (isCmp ? compareRowHtml(res.row, res.num, q, labelA, labelB, attr) : lineHtml(res.line, res.num, q, attr));
           })
           .join('');
       };
@@ -2295,13 +2676,35 @@
         for (const { si, o } of g.items) {
           const s = data.sections[o];
           if (!s) continue;
-          let num = 0;
-          for (const line of s.lines) {
-            if (line[0] === 'h') continue;
-            num += 1;
-            if (!lineMatches(line, q)) continue;
-            total += 1;
-            if (results.length < MAX_CORPUS_RESULTS) results.push({ ci: g.ci, si, num, line, sec: s.name });
+          if (isCmp) {
+            const hitB = matchSectionB(g.ci, si);
+            let sB = null;
+            if (hitB) {
+              try {
+                sB = await loadSectionFor(r.cmpMeta, hitB.ci, hitB.si);
+              } catch {
+                sB = null;
+              }
+              if (token !== r.searchToken) return;
+            }
+            const rows = alignLines(s.lines, sB ? sB.lines : null);
+            let num = 0;
+            for (const row of rows) {
+              if (row.h) continue;
+              num += 1;
+              if (!cmpRowMatches(row, q)) continue;
+              total += 1;
+              if (results.length < MAX_CORPUS_RESULTS) results.push({ ci: g.ci, si, num, row, sec: s.name });
+            }
+          } else {
+            let num = 0;
+            for (const line of s.lines) {
+              if (line[0] === 'h') continue;
+              num += 1;
+              if (!lineMatches(line, q)) continue;
+              total += 1;
+              if (results.length < MAX_CORPUS_RESULTS) results.push({ ci: g.ci, si, num, line, sec: s.name });
+            }
           }
         }
         const now = Date.now();
@@ -2358,40 +2761,83 @@
     }
 
     // ---- header ------------------------------------------------------------
+    function renderCompareBar(vn, siblings) {
+      const x = nodes();
+      if (!r.cmpEntry) {
+        x.compareBar.classList.add('hidden');
+        x.compareBar.innerHTML = '';
+        return;
+      }
+      const sideHtml = (entry, which) => {
+        const dotCls = which === 'a' ? 'sr-dot-a' : 'sr-dot-b';
+        const label = scriptShortLabel(entry, vn);
+        const models = scriptModels(entry, vn)
+          .map((m) => `<span class="model-badge model-badge-static">${esc(m)}</span>`)
+          .join('');
+        const rels = (entry.releases || [])
+          .map((rid) => `<a href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener">${esc(rid)}</a>`)
+          .join(', ');
+        const picker =
+          siblings.length > 2
+            ? `<select class="tg-select sr-cmp-select" data-cmp-side="${which}" aria-label="Translation ${which.toUpperCase()}">${siblings
+                .map((sc) => `<option value="${esc(sc.id)}"${sc.id === entry.id ? ' selected' : ''}>${esc(scriptShortLabel(sc, vn))}</option>`)
+                .join('')}</select>`
+            : `<span class="sr-cmp-name" title="${esc(entry.title || label)}">${esc(label)}</span>`;
+        const lines = entry.lines ? `<span class="sr-cmp-meta">${entry.lines.toLocaleString()} lines</span>` : '';
+        return `<div class="sr-cmp-side sr-cmp-${which}"><i class="sr-dot ${dotCls}"></i>${picker}${rels ? `<span>${rels}</span>` : ''}${models}${lines}</div>`;
+      };
+      x.compareBar.innerHTML = `
+        ${sideHtml(r.entry, 'a')}
+        <button type="button" class="sr-cmp-swap" data-cmp-swap title="Swap left and right translations" aria-label="Swap left and right translations">⇄</button>
+        ${sideHtml(r.cmpEntry, 'b')}
+      `;
+      x.compareBar.classList.remove('hidden');
+    }
+
     function renderHeader() {
       const x = nodes();
       const e = r.entry;
       const vn = state.vns.find((v) => v.id === e.vid);
-      x.title.textContent = e.title || (vn && vn.t) || e.id;
+      const siblings = localScriptsForVid(e.vid);
+      const isCmp = Boolean(r.cmpEntry);
+
+      x.root.classList.toggle('sr-compare', isCmp);
+      x.eyebrow.textContent = isCmp ? 'Compare translations' : 'Japanese ⇄ English script';
+      x.title.textContent = isCmp ? (vn && vn.t) || e.title || e.id : e.title || (vn && vn.t) || e.id;
+
+      x.modeWrap.classList.toggle('hidden', siblings.length < 2);
+      x.modeBtns.forEach((b) => b.classList.toggle('active', b.dataset.srMode === (isCmp ? 'compare' : 'single')));
+
       const img = vn && coverUrl(vn.img, vn.nt);
       const nsfw = vn && ((vn.sx || 0) >= 1 || (vn.vl || 0) >= 1);
       x.cover.classList.toggle('hidden', !img);
       x.cover.classList.toggle('blurred', Boolean(state.blurNsfw && nsfw));
       if (img) x.cover.src = img;
 
-      const models = new Set();
-      if (vn) {
-        for (const lo of Object.values(vn.mtl || {})) {
-          for (const rel of lo.r || []) {
-            if (!e.releases || !e.releases.length || e.releases.includes(rel[0])) {
-              getReleaseModels(rel).forEach((m) => models.add(m));
-            }
-          }
-        }
+      if (isCmp) {
+        x.sub.innerHTML = [
+          `<a href="https://vndb.org/${esc(e.vid)}" target="_blank" rel="noopener">${esc(e.vid)}</a>`,
+          `<span>${r.meta.chapters.length} chapters · aligned by Japanese line</span>`,
+        ].join('');
+        renderCompareBar(vn, siblings);
+      } else {
+        const models = scriptModels(e, vn);
+        const rels = (e.releases || [])
+          .map((rid) => `<a href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener">${esc(rid)}</a>`)
+          .join(', ');
+        x.sub.innerHTML = [
+          `<span>${e.lines.toLocaleString()} lines · ${r.meta.chapters.length} chapters</span>`,
+          `<a href="https://vndb.org/${esc(e.vid)}" target="_blank" rel="noopener">${esc(e.vid)}</a>`,
+          rels ? `<span>English from ${rels}</span>` : '',
+          e.added ? `<span title="When this script text was added to the site${e.updated && e.updated !== e.added ? `; last re-imported ${esc(e.updated)}` : ''}. Compare with the game's patch/release date.">Script added ${esc(e.added)}${e.updated && e.updated !== e.added ? ` · updated ${esc(e.updated)}` : ''}</span>` : '',
+          models.map((m) => `<span class="model-badge model-badge-static">${esc(m)}</span>`).join(''),
+          e.note ? `<span class="sr-head-note">${esc(e.note)}</span>` : '',
+        ]
+          .filter(Boolean)
+          .join('');
+        renderCompareBar(vn, siblings);
       }
-      const rels = (e.releases || [])
-        .map((rid) => `<a href="https://vndb.org/${esc(rid)}" target="_blank" rel="noopener">${esc(rid)}</a>`)
-        .join(', ');
-      x.sub.innerHTML = [
-        `<span>${e.lines.toLocaleString()} lines · ${r.meta.chapters.length} chapters</span>`,
-        `<a href="https://vndb.org/${esc(e.vid)}" target="_blank" rel="noopener">${esc(e.vid)}</a>`,
-        rels ? `<span>English from ${rels}</span>` : '',
-        e.added ? `<span title="When this script text was added to the site${e.updated && e.updated !== e.added ? `; last re-imported ${esc(e.updated)}` : ''}. Compare with the game's patch/release date.">Script added ${esc(e.added)}${e.updated && e.updated !== e.added ? ` · updated ${esc(e.updated)}` : ''}</span>` : '',
-        [...models].map((m) => `<span class="model-badge model-badge-static">${esc(m)}</span>`).join(''),
-        e.note ? `<span class="sr-head-note">${esc(e.note)}</span>` : '',
-      ]
-        .filter(Boolean)
-        .join('');
+      renderColumns();
     }
 
     // ---- open / close / url -------------------------------------------------
@@ -2399,6 +2845,7 @@
       if (!r.entry) return;
       const p = new URLSearchParams();
       p.set('script', r.entry.id);
+      if (r.cmpEntry) p.set('cmp', r.cmpEntry.id);
       p.set('c', String(r.ch + 1));
       p.set('s', String(r.sec + 1));
       if (r.focusLine) p.set('l', String(r.focusLine));
@@ -2415,6 +2862,7 @@
       const p = new URLSearchParams(h);
       return {
         id: p.get('script'),
+        cmp: p.get('cmp') || '',
         ch: Math.max(0, (Number(p.get('c')) || 1) - 1),
         sec: Math.max(0, (Number(p.get('s')) || 1) - 1),
         line: Math.max(0, Number(p.get('l')) || 0),
@@ -2424,6 +2872,9 @@
     }
 
     async function open(id, pos = {}) {
+      if (pos && pos.cmp && pos.cmp !== id) {
+        return openCompare(id, pos.cmp, pos);
+      }
       const entry = byId.get(id);
       if (!entry) return;
       if (entry.url) {
@@ -2433,11 +2884,15 @@
       }
       const x = nodes();
       r.entry = entry;
+      r.cmpEntry = null;
+      r.cmpMeta = null;
+      r.cmpMap = null;
       r.query = '';
       r.highlight = '';
       x.search.value = '';
       setScope('section', false);
-      x.root.classList.remove('hidden');
+      x.root.classList.remove('hidden', 'sr-compare');
+      x.compareBar.classList.add('hidden');
       document.body.classList.add('sr-open');
       x.title.textContent = entry.title || entry.id;
       x.sub.textContent = 'Loading…';
@@ -2465,11 +2920,108 @@
       x.search.focus({ preventScroll: true });
     }
 
+    async function openCompare(idA, idB, pos = {}) {
+      const entryA = byId.get(idA);
+      const entryB = byId.get(idB);
+      if (!entryA || entryA.url) return;
+      if (!entryB || entryB.url || entryA.id === entryB.id) {
+        return open(idA, { ...pos, cmp: '' });
+      }
+      const x = nodes();
+      r.entry = entryA;
+      r.cmpEntry = entryB;
+      r.cmpMeta = null;
+      r.cmpMap = null;
+      r.query = '';
+      r.highlight = '';
+      x.search.value = '';
+      setScope('section', false);
+      x.root.classList.remove('hidden');
+      x.root.classList.add('sr-compare');
+      document.body.classList.add('sr-open');
+      const vn = state.vns.find((v) => v.id === entryA.vid);
+      x.eyebrow.textContent = 'Compare translations';
+      x.title.textContent = (vn && vn.t) || entryA.title || entryA.id;
+      x.sub.textContent = 'Loading scripts…';
+      x.body.innerHTML = '<div class="sr-loading">Loading both scripts…</div>';
+      try {
+        const [metaA, metaB] = await Promise.all([loadMeta(entryA), loadMeta(entryB)]);
+        r.meta = metaA;
+        r.cmpMeta = metaB;
+        r.cmpMap = buildCmpMap(metaB);
+      } catch (err) {
+        x.body.innerHTML = `<div class="sr-loading">Could not load scripts (${esc(err.message)}).</div>`;
+        return;
+      }
+      r.ch = Math.min(pos.ch || 0, r.meta.chapters.length - 1);
+      r.sec = Math.min(pos.sec || 0, r.meta.chapters[r.ch].sections.length - 1);
+      r.focusLine = pos.line || 0;
+      renderHeader();
+      fillChapterSelect();
+      fillSectionSelect();
+      if (pos.q) {
+        r.query = pos.q;
+        x.search.value = pos.q;
+        setScope(pos.scope || 'section', false);
+      }
+      if (r.query && r.scope === 'all') await runCorpusSearch();
+      else await renderSection(true);
+      writeHash();
+      x.search.focus({ preventScroll: true });
+    }
+
+    async function setMode(mode) {
+      if (!r.entry) return;
+      const pos = { ch: r.ch, sec: r.sec, line: r.focusLine, q: r.query, scope: r.scope };
+      if (mode === 'compare') {
+        if (r.cmpEntry) return;
+        const siblings = localScriptsForVid(r.entry.vid).filter((sc) => sc.id !== r.entry.id);
+        if (!siblings.length) return;
+        await openCompare(r.entry.id, siblings[0].id, pos);
+      } else {
+        if (!r.cmpEntry) return;
+        await open(r.entry.id, pos);
+      }
+    }
+
+    async function swapCompare() {
+      if (!r.entry || !r.cmpEntry) return;
+      const hitB = matchSectionB(r.ch, r.sec);
+      const pos = {
+        ch: hitB ? hitB.ci : 0,
+        sec: hitB ? hitB.si : 0,
+        line: 0,
+        q: r.query,
+        scope: r.scope,
+      };
+      await openCompare(r.cmpEntry.id, r.entry.id, pos);
+    }
+
+    async function pickCompareSide(which, newId) {
+      if (!r.entry || !r.cmpEntry || !newId) return;
+      const curA = r.entry.id;
+      const curB = r.cmpEntry.id;
+      if (which === 'a') {
+        if (newId === curA) return;
+        const nextB = newId === curB ? curA : curB;
+        await openCompare(newId, nextB, { ch: 0, sec: 0, q: r.query, scope: r.scope });
+      } else {
+        if (newId === curB) return;
+        const nextA = newId === curA ? curB : curA;
+        await openCompare(nextA, newId, { ch: r.ch, sec: r.sec, q: r.query, scope: r.scope });
+      }
+    }
+
     function close() {
       const x = nodes();
       r.searchToken += 1;
       r.entry = null;
+      r.cmpEntry = null;
+      r.cmpMeta = null;
+      r.cmpMap = null;
       x.root.classList.add('hidden');
+      x.root.classList.remove('sr-compare');
+      x.compareBar.classList.add('hidden');
       document.body.classList.remove('sr-open');
       history.replaceState(null, '', `${location.pathname}${location.search}`);
     }
@@ -2509,6 +3061,14 @@
       });
       x.scopeBtns.forEach((b) => b.addEventListener('click', () => setScope(b.dataset.srScope)));
       x.layoutBtns.forEach((b) => b.addEventListener('click', () => setLayout(b.dataset.srLayout)));
+      x.modeBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.srMode)));
+      x.compareBar.addEventListener('click', (e) => {
+        if (e.target.closest('[data-cmp-swap]')) swapCompare();
+      });
+      x.compareBar.addEventListener('change', (e) => {
+        const sel = e.target.closest('[data-cmp-side]');
+        if (sel) pickCompareSide(sel.dataset.cmpSide, sel.value);
+      });
       x.body.addEventListener('click', (e) => {
         const all = e.target.closest('[data-sr-search-all]');
         if (all) {
@@ -2564,13 +3124,15 @@
         try {
           const j = await fetchJson('scripts/index.json');
           setIndex((j && j.scripts) || []);
-          if (r.entry) {
-            const fresh = byId.get(r.entry.id);
-            if (fresh) {
-              r.entry = fresh;
-              renderHeader();
-            }
+        if (r.entry) {
+          const fresh = byId.get(r.entry.id);
+          if (fresh) r.entry = fresh;
+          if (r.cmpEntry) {
+            const freshCmp = byId.get(r.cmpEntry.id);
+            if (freshCmp) r.cmpEntry = freshCmp;
           }
+          renderHeader();
+        }
         } catch {
           // ignore transient errors; cached index remains active
         }
@@ -2581,9 +3143,15 @@
       const [, id, file] = m;
       if (file === 'meta.json') {
         metaCache.delete(id);
-        if (!r.entry || r.entry.id !== id) return;
+        const matchA = r.entry && r.entry.id === id;
+        const matchB = r.cmpEntry && r.cmpEntry.id === id;
+        if (!matchA && !matchB) return;
         try {
-          r.meta = await loadMeta(r.entry);
+          if (matchA) r.meta = await loadMeta(r.entry);
+          if (matchB) {
+            r.cmpMeta = await loadMeta(r.cmpEntry);
+            r.cmpMap = buildCmpMap(r.cmpMeta);
+          }
         } catch {
           return;
         }
@@ -2598,12 +3166,19 @@
       }
       const key = `${id}/${file}`;
       chapterCache.delete(key);
-      if (!r.entry || r.entry.id !== id || !r.meta) return;
+      const matchA = r.entry && r.entry.id === id && r.meta;
+      const matchB = r.cmpEntry && r.cmpEntry.id === id && r.cmpMeta;
+      if (!matchA && !matchB) return;
       if (r.query && r.scope === 'all') await runCorpusSearch();
-      else if (secRef(r.ch, r.sec).file === key) await renderSection(false);
+      else {
+        const hitB = matchB ? matchSectionB(r.ch, r.sec) : null;
+        if ((matchA && secRef(r.ch, r.sec).file === key) || (hitB && secRefFor(r.cmpMeta, hitB.ci, hitB.si).file === key)) {
+          await renderSection(false);
+        }
+      }
     }
 
-    return { setIndex, open, close, isOpen, wire, parseHash, refreshUpdated };
+    return { setIndex, open, openCompare, close, isOpen, wire, parseHash, refreshUpdated };
   })();
 
   function wireEvents() {

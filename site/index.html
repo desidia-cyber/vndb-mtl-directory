@@ -383,12 +383,19 @@
       <header class="sr-header">
         <img id="sr-cover" class="sr-cover hidden" alt="" referrerpolicy="no-referrer" />
         <div class="sr-head-text">
-          <p class="sr-eyebrow">Japanese ⇄ English script</p>
+          <p id="sr-eyebrow" class="sr-eyebrow">Japanese ⇄ English script</p>
           <h2 id="sr-title"></h2>
           <div id="sr-sub" class="sr-sub"></div>
         </div>
+        <div id="sr-mode-wrap" class="sr-mode-wrap hidden">
+          <div class="view-toggle" role="group" aria-label="Reader mode">
+            <button type="button" data-sr-mode="single" class="active">Single</button>
+            <button type="button" data-sr-mode="compare">Compare</button>
+          </div>
+        </div>
         <button type="button" id="sr-close" class="round-icon-btn modal-close-btn" aria-label="Close script reader">&times;</button>
       </header>
+      <div id="sr-compare-bar" class="sr-compare-bar hidden"></div>
 
       <div class="sr-controls">
         <label class="sr-control">
@@ -440,7 +447,7 @@
         </div>
       </div>
 
-      <div class="sr-columns" aria-hidden="true">
+      <div id="sr-columns" class="sr-columns" aria-hidden="true">
         <span></span><span>Japanese</span><span>English</span>
       </div>
       <div id="sr-body" class="sr-body"></div>
