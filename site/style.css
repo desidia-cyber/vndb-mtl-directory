@@ -2223,6 +2223,36 @@ body.sr-open {
   display: none;
 }
 
+/* ---- LLM eval copy button ---- */
+.sr-llm-btn {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--color-borders);
+  background: var(--color-background-secondary-accent);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+.sr-llm-btn:hover {
+  background: var(--color-interactive-element-hover);
+  color: var(--color-text);
+  border-color: var(--color-primary);
+}
+.sr-llm-btn.copied {
+  color: var(--color-green);
+  border-color: var(--color-green);
+}
+
 /* ---- Compare mode (side-by-side translations) ---- */
 .sr-mode-wrap {
   flex-shrink: 0;
@@ -2430,9 +2460,15 @@ body.sr-open {
     padding: 12px 8px 8px 16px;
     flex-wrap: wrap;
   }
-  .sr-mode-wrap {
+  .sr-llm-btn {
     order: 3;
-    flex-basis: 100%;
+    height: 32px;
+    padding: 0 10px;
+    margin-top: 2px;
+  }
+  .sr-mode-wrap {
+    order: 4;
+    flex-basis: auto;
     margin-top: 2px;
   }
   .sr-compare-bar {

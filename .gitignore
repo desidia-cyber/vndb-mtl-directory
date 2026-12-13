@@ -1,4 +1,8 @@
 site/data/
+site/llms.txt
+site/scripts/catalog.tsv
+site/scripts/compare/
+site/scripts/*/eval.txt
 data/
 node_modules/
 .DS_Store

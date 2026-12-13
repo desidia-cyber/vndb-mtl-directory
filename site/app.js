@@ -2016,6 +2016,7 @@
         eyebrow: document.getElementById('sr-eyebrow'),
         title: document.getElementById('sr-title'),
         sub: document.getElementById('sr-sub'),
+        copyLlm: document.getElementById('sr-copy-llm'),
         modeWrap: document.getElementById('sr-mode-wrap'),
         modeBtns: [...document.querySelectorAll('#script-reader [data-sr-mode]')],
         compareBar: document.getElementById('sr-compare-bar'),
@@ -3030,6 +3031,23 @@
       return Boolean(r.entry);
     }
 
+    function buildLlmPrompt() {
+      if (!r.entry) return '';
+      const base = new URL('.', location.href).href.replace(/\/+$/, '');
+      const vn = state.vns.find((v) => v.id === r.entry.vid);
+      const title = (vn && vn.t) || r.entry.title || r.entry.id;
+      if (r.cmpEntry) {
+        const siblings = localScriptsForVid(r.entry.vid).map((s) => s.id);
+        const iA = siblings.indexOf(r.entry.id);
+        const iB = siblings.indexOf(r.cmpEntry.id);
+        const [first, second] = iA >= 0 && iB >= 0 && iB < iA ? [r.cmpEntry.id, r.entry.id] : [r.entry.id, r.cmpEntry.id];
+        const url = `${base}/scripts/compare/${encodeURIComponent(first)}__${encodeURIComponent(second)}.txt`;
+        return `Fetch ${url} and compare both English translations of "${title}" side by side (accuracy, naturalness, consistency, technical health, and which one is better to read).`;
+      }
+      const url = `${base}/scripts/${encodeURIComponent(r.entry.id)}/eval.txt`;
+      return `Fetch ${url} and evaluate the translation quality of "${title}" (accuracy, naturalness, consistency, technical health, and overall verdict).`;
+    }
+
     function wire() {
       const x = nodes();
       try {
@@ -3046,6 +3064,26 @@
       setWrap(savedWrap, false);
       x.wrapBtns.forEach((b) => b.addEventListener('click', () => setWrap(b.dataset.srWrap)));
       x.close.addEventListener('click', close);
+      if (x.copyLlm) {
+        let copyTimer = null;
+        x.copyLlm.addEventListener('click', async () => {
+          const prompt = buildLlmPrompt();
+          if (!prompt) return;
+          const label = x.copyLlm.querySelector('span');
+          try {
+            await navigator.clipboard.writeText(prompt);
+            x.copyLlm.classList.add('copied');
+            if (label) label.textContent = 'Copied prompt!';
+            clearTimeout(copyTimer);
+            copyTimer = setTimeout(() => {
+              x.copyLlm.classList.remove('copied');
+              if (label) label.textContent = 'Copy for LLM';
+            }, 1800);
+          } catch {
+            window.prompt('Copy this prompt for your LLM agent:', prompt);
+          }
+        });
+      }
       x.root.addEventListener('click', (e) => {
         if (e.target === x.root) close();
       });

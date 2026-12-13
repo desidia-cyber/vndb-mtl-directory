@@ -38,6 +38,9 @@ jobs:
       - name: Build catalog & MTL index from daily VNDB dump
         run: node scripts/build-site-data.mjs --out-dir site/data
 
+      - name: Build LLM evaluation packets, catalog.tsv, and llms.txt
+        run: node scripts/build-eval-packets.mjs --site-dir site
+
       - name: Optimize site for slow connections (minify, inline CSS, stamp service worker)
         run: node scripts/optimize-site.mjs --site-dir site
 
