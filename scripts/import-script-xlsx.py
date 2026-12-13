@@ -109,11 +109,11 @@ def find_columns(header):
             cols.setdefault('spk_jp', i)
         elif h in ('speaker (en)', 'speaker en', 'en speaker'):
             cols.setdefault('spk_en', i)
-        elif h in ('file', 'script', 'scene', 'script file', 'scene label'):
+        elif h in ('file', 'script', 'scene', 'script file', 'scene label', 'chapter / scene', 'script / file'):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)
-        elif h in ('kind', 'type', 'kind / alignment'):
+        elif h in ('kind', 'type', 'kind / alignment', 'block / type', 'line / type', 'script / type', 'box / type'):
             cols.setdefault('kind', i)
         elif h in ('notes', 'note'):
             cols.setdefault('notes', i)

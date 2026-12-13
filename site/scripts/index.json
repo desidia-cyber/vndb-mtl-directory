@@ -216,6 +216,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "circadia",
+   "vid": "v31383",
+   "title": "Circadia",
+   "releases": [
+    "r170081"
+   ],
+   "note": "",
+   "lines": 34164,
+   "chapters": 11,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
    "id": "mao-cross-channel",
    "vid": "v66",
    "title": "CROSS†CHANNEL",
@@ -289,6 +302,19 @@
    "chapters": 8,
    "added": "2026-12-06",
    "updated": "2026-12-06"
+  },
+  {
+   "id": "distorted-code",
+   "vid": "v48830",
+   "title": "DistortedCode -Seija no Nokoriga-",
+   "releases": [
+    "r172305"
+   ],
+   "note": "",
+   "lines": 33601,
+   "chapters": 9,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
   },
   {
    "id": "erewhon",
@@ -1121,6 +1147,32 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "silverio-trinity",
+   "vid": "v19223",
+   "title": "Silverio Trinity -Beyond the Horizon-",
+   "releases": [
+    "r172396"
+   ],
+   "note": "",
+   "lines": 25065,
+   "chapters": 11,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "silverio-vendetta",
+   "vid": "v16134",
+   "title": "Silverio Vendetta -Verse of Orpheus-",
+   "releases": [
+    "r171010"
+   ],
+   "note": "",
+   "lines": 25089,
+   "chapters": 12,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
    "id": "asuseka",
    "vid": "v420",
    "title": "Soshite Ashita no Sekai yori",
@@ -1171,6 +1223,32 @@
    "chapters": 13,
    "added": "2026-12-08",
    "updated": "2026-12-08"
+  },
+  {
+   "id": "tousui-kitan",
+   "vid": "v5711",
+   "title": "Tousui Kitan",
+   "releases": [
+    "r170781"
+   ],
+   "note": "",
+   "lines": 11556,
+   "chapters": 7,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
+   "id": "triptych",
+   "vid": "v537",
+   "title": "Triptych",
+   "releases": [
+    "r172192"
+   ],
+   "note": "",
+   "lines": 25874,
+   "chapters": 12,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
   },
   {
    "id": "mao-tsukihime",
