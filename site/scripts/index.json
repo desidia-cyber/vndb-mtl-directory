@@ -600,6 +600,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "kagerou-touryuuki-v053",
+   "vid": "v835",
+   "title": "Kagerou Touryuuki (Patch v0.5.3)",
+   "releases": [
+    "r168640"
+   ],
+   "note": "English patch v0.5.3",
+   "lines": 11919,
+   "chapters": 5,
+   "added": "2026-12-13",
+   "updated": "2026-12-13"
+  },
+  {
    "id": "kami-no-ue-no-mahoutsukai",
    "vid": "v15871",
    "title": "Kami no Ue no Mahoutsukai",
