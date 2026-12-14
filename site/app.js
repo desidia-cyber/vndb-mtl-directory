@@ -420,11 +420,18 @@
     return scriptPillsForVn(vn, 'pill-script-sm');
   }
 
+  function scriptVids(script) {
+    const set = new Set();
+    if (script && script.vid) set.add(script.vid);
+    for (const v of (script && script.vids) || []) if (v) set.add(v);
+    return [...set];
+  }
+
   // Small marker on the release row whose English a script compares
-  // (one release can cover several VNs, e.g. Umineko's arcs, so keep only this VN's scripts)
+  // (one release can cover several VNs, e.g. Umineko's arcs or compilations, so match all listed vids)
   function releaseScriptChips(rid, vid) {
     return (state.scriptsByRid.get(rid) || [])
-      .filter((sc) => sc.vid === vid)
+      .filter((sc) => scriptVids(sc).includes(vid))
       .map((sc) =>
         sc.url
           ? `<a class="rel-script" href="${esc(sc.url)}" target="_blank" rel="noopener" title="${esc(scriptTitle(sc))}">${SCRIPT_ICON}Script${EXT_ARROW}</a>`
@@ -2044,7 +2051,7 @@
       for (const s of list || []) {
         if (!s || !s.id || !s.vid) continue;
         byId.set(s.id, s);
-        push(state.scriptsByVid, s.vid, s);
+        for (const vid of scriptVids(s)) push(state.scriptsByVid, vid, s);
         for (const rid of s.releases || []) push(state.scriptsByRid, rid, s);
       }
     }

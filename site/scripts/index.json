@@ -872,6 +872,10 @@
   {
    "id": "my-merry-may-with-be",
    "vid": "v3697",
+   "vids": [
+    "v3696",
+    "v3697"
+   ],
    "title": "My Merry May with be",
    "releases": [
     "r172602"
