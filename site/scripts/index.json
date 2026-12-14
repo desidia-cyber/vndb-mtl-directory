@@ -818,6 +818,19 @@
    "updated": "2026-12-07"
   },
   {
+   "id": "mirai-nostalgia",
+   "vid": "v6747",
+   "title": "Mirai Nostalgia",
+   "releases": [
+    "r172570"
+   ],
+   "note": "English patch v1.1 (with 1.01 update)",
+   "lines": 56058,
+   "chapters": 7,
+   "added": "2026-12-14",
+   "updated": "2026-12-14"
+  },
+  {
    "id": "mono-no-aware",
    "vid": "v20498",
    "title": "Mono no Aware wa Sai no Koro.",
@@ -855,6 +868,19 @@
    "chapters": 16,
    "added": "2026-12-05",
    "updated": "2026-12-05"
+  },
+  {
+   "id": "my-merry-may-with-be",
+   "vid": "v3697",
+   "title": "My Merry May with be",
+   "releases": [
+    "r172602"
+   ],
+   "note": "English patch (Steam Windows)",
+   "lines": 93018,
+   "chapters": 34,
+   "added": "2026-12-14",
+   "updated": "2026-12-14"
   },
   {
    "id": "nana-ps2",
@@ -1212,6 +1238,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "stray-sheep",
+   "vid": "v61288",
+   "title": "Stray Sheep",
+   "releases": [
+    "r172466"
+   ],
+   "note": "English patch v1.0 (Vol. 1 & 2)",
+   "lines": 12331,
+   "chapters": 2,
+   "added": "2026-12-14",
+   "updated": "2026-12-14"
+  },
+  {
    "id": "supreme-candy",
    "vid": "v793",
    "title": "Supreme Candy ~Oudou ni wa Oudoutaru Riyuu ga Arun Desu!~",
@@ -1341,6 +1380,32 @@
    ],
    "url": "https://mao-tls.github.io/white-album-2/script/",
    "source": "MAO Translations"
+  },
+  {
+   "id": "world-conquest-girlfriend",
+   "vid": "v3200",
+   "title": "World Conquest Girlfriend",
+   "releases": [
+    "r172519"
+   ],
+   "note": "English patch v1.0.1",
+   "lines": 49059,
+   "chapters": 10,
+   "added": "2026-12-14",
+   "updated": "2026-12-14"
+  },
+  {
+   "id": "yami-no-koe-special-edition",
+   "vid": "v3334",
+   "title": "Yami no Koe -Special Edition-",
+   "releases": [
+    "r172354"
+   ],
+   "note": "English patch v0.3",
+   "lines": 7420,
+   "chapters": 47,
+   "added": "2026-12-14",
+   "updated": "2026-12-14"
   },
   {
    "id": "yoikagura",
