@@ -107,9 +107,9 @@ def find_columns(header):
             cols['en'] = i
         elif h in ('speaker (jp)', 'speaker tag', 'speaker', 'speaker (ja)', 'speaker jp', 'speaker ja', 'jp speaker'):
             cols.setdefault('spk_jp', i)
-        elif h in ('speaker (en)', 'speaker en', 'en speaker'):
+        elif h in ('speaker (en)', 'speaker en', 'en speaker', 'speaker en (patch)'):
             cols.setdefault('spk_en', i)
-        elif h in ('file', 'script', 'scene', 'script file', 'scene label', 'chapter / scene', 'script / file'):
+        elif h in ('file', 'script', 'scene', 'script file', 'scene label', 'chapter / scene', 'script / file', 'tx2'):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)
@@ -180,10 +180,13 @@ def cell(row, cols, key):
     return row[i]
 
 
-def convert(path, script_id):
+def convert(path, script_id, skip_sheets=()):
+    skip = {norm_header(s) for s in skip_sheets}
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
     chapters = []
     for ws in wb.worksheets:
+        if norm_header(ws.title) in skip:
+            continue
         rows = ws.iter_rows(values_only=True)
         header, cols = None, {}
         # Header can be in any of the first few rows
@@ -424,6 +427,7 @@ def main():
     ap.add_argument('--title', help='Display title (defaults to the VN title from the catalog)')
     ap.add_argument('--release', action='append', default=None, help='VNDB release id(s) the English text comes from')
     ap.add_argument('--note', default=None, help='Short note shown in the reader header')
+    ap.add_argument('--skip-sheet', action='append', default=[], help='Sheet name(s) to skip (case-insensitive)')
     ap.add_argument('--from-json', action='store_true',
                     help='Re-chunk an already imported script from site/scripts/<id>/ (no workbook needed)')
     args = ap.parse_args()
@@ -438,7 +442,7 @@ def main():
             sys.exit('A workbook path is required (or use --from-json).')
         if not args.vid or not re.match(r'^v\d+$', args.vid):
             sys.exit('--vid must look like v12345')
-        chapters = convert(args.workbook, args.id)
+        chapters = convert(args.workbook, args.id, skip_sheets=args.skip_sheet)
     if not chapters:
         sys.exit('No sheet with both a Japanese and an English column was found.')
 

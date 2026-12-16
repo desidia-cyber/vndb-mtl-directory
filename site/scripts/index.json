@@ -548,6 +548,19 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "imouto-de-ikou",
+   "vid": "v1852",
+   "title": "Imouto de Ikou!",
+   "releases": [
+    "r172799"
+   ],
+   "note": "",
+   "lines": 59021,
+   "chapters": 16,
+   "added": "2026-12-16",
+   "updated": "2026-12-16"
+  },
+  {
    "id": "imouto-to-kanojo",
    "vid": "v31003",
    "title": "Imouto to Kanojo - Sorezore no Sentaku",
@@ -960,6 +973,19 @@
    "chapters": 6,
    "added": "2026-12-08",
    "updated": "2026-12-08"
+  },
+  {
+   "id": "potential-ability",
+   "vid": "v14610",
+   "title": "P/A ~Potential Ability~",
+   "releases": [
+    "r172739"
+   ],
+   "note": "",
+   "lines": 28274,
+   "chapters": 6,
+   "added": "2026-12-16",
+   "updated": "2026-12-16"
   },
   {
    "id": "parfait-re-order",
