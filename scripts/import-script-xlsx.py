@@ -109,7 +109,7 @@ def find_columns(header):
             cols.setdefault('spk_jp', i)
         elif h in ('speaker (en)', 'speaker en', 'en speaker', 'speaker en (patch)'):
             cols.setdefault('spk_en', i)
-        elif h in ('file', 'script', 'scene', 'script file', 'scene label', 'chapter / scene', 'script / file', 'tx2'):
+        elif h in ('file', 'script', 'scene', 'script file', 'source script', 'scene label', 'chapter / scene', 'script / file', 'tx2'):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)

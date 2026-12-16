@@ -164,6 +164,19 @@
    "source": "MAO Translations"
   },
   {
+   "id": "bloody-rondo",
+   "vid": "v5349",
+   "title": "BLOODY†RONDO",
+   "releases": [
+    "r172830"
+   ],
+   "note": "",
+   "lines": 32736,
+   "chapters": 7,
+   "added": "2026-12-16",
+   "updated": "2026-12-16"
+  },
+  {
    "id": "bullet-butlers",
    "vid": "v445",
    "title": "Bullet Butlers",
