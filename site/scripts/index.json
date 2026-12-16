@@ -1076,6 +1076,16 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "mao-sakura-no-toki",
+   "vid": "v20431",
+   "title": "Sakura no Toki",
+   "releases": [
+    "r172868"
+   ],
+   "url": "https://mao-tls.github.io/sakura-no-toki/script/",
+   "source": "MAO Translations"
+  },
+  {
    "id": "mao-sakura-no-uta",
    "vid": "v562",
    "title": "Sakura no Uta",
