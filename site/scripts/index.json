@@ -1027,6 +1027,19 @@
    "updated": "2026-12-08"
   },
   {
+   "id": "remember",
+   "vid": "v9330",
+   "title": "Remember",
+   "releases": [
+    "r172253"
+   ],
+   "note": "",
+   "lines": 10782,
+   "chapters": 15,
+   "added": "2026-12-16",
+   "updated": "2026-12-16"
+  },
+  {
    "id": "rui-wa-tomo-o-yobu",
    "vid": "v776",
    "title": "Rui wa Tomo o Yobu - Full Voice Edition",
