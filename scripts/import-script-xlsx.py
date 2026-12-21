@@ -61,6 +61,8 @@ KIND_MAP = {
     'ui': 'u',
     'append': 'u',
     'system': 'u',
+    'cmd_set': 'c',
+    'map_set': 'c',
 }
 
 # "Voice: x", "Voice i1561.wav", "2 display fragments joined"
@@ -78,7 +80,7 @@ RUBY_PREFIX_RE = re.compile(r'<\d+[぀-ヿ　 ]+>|\[\d*[぀-ヿ　 ]+\]')
 # Inline layout codes: <size=92%>, %p-1; %fuser; %95; and @t20 @d1 @w1 @i00 ...
 MARKUP_RE = re.compile(r'</?size(?:=[^>]*)?>|%(?:p-?\d*|f[^;%\n]{0,20}|\d+);'
                        r'|@(?:cmd|muf|se|bt|by|hy|[tdbwfiog])\d*(?![a-z])'
-                       r'|\[,\*\d+,*\]|\[(?:L(?::\d+)?|#|0\d{1,3}|1\d00)\]|_w\d+(?:_p)?')
+                       r'|\[,\*\d+,*\]|\[(?:L(?::(?:\d+|-))?|#|q|a:[A-Za-z0-9_]+|v:\d+|c:(?:[0-9a-fA-F]{6}|-+)|0\d{1,3}|1\d00)\]|_w\d+(?:_p)?')
 # Save-slot number placeholder: \z[_iw202]
 SLOT_RE = re.compile(r'\\z\[_iw\d+\]')
 # Forced line break written as _n
@@ -113,7 +115,7 @@ def find_columns(header):
             cols.setdefault('section', i)
         elif h in ('section', 'label'):
             cols.setdefault('label', i)
-        elif h in ('kind', 'type', 'kind / alignment', 'block / type', 'line / type', 'script / type', 'box / type'):
+        elif h in ('kind', 'type', 'command', 'kind / alignment', 'block / type', 'line / type', 'script / type', 'box / type'):
             cols.setdefault('kind', i)
         elif h in ('notes', 'note'):
             cols.setdefault('notes', i)
@@ -123,7 +125,7 @@ def find_columns(header):
 def clean_text(s):
     if s is None:
         return ''
-    s = str(s).replace('\r\n', '\n').replace('\r', '\n')
+    s = str(s).replace('\r\n', '\n').replace('\r', '\n').replace('\xa0', ' ')
     # A leading "^g017" line is a speaker tag, not text
     s = re.sub(r'^\^g\d+[^\S\n]*\n?', '', s)
     s = CONTROL_CODE_RE.sub('', s)
@@ -141,8 +143,8 @@ def clean_text(s):
 
 def speaker_from_tag(raw_tag, jp_text):
     """Returns (speaker or '', is_narration)."""
-    # "true name@name shown on screen" -> the shown name
-    tag = str(raw_tag or '').strip().rsplit('@', 1)[-1]
+    # "true name@name shown on screen" -> the shown name (supports fullwidth ＠ too)
+    tag = str(raw_tag or '').strip().replace('＠', '@').rsplit('@', 1)[-1]
     m = SPEAKER_CODE_RE.match(tag) or SPEAKER_CODE_RE.match(str(jp_text or ''))
     if m:
         code = m.group(1)
@@ -272,7 +274,11 @@ def convert(path, script_id, skip_sheets=()):
 
             spk_jp, narr = speaker_from_tag(cell(row, cols, 'spk_jp'), e['jp_raw'])
             spk_en_raw = cell(row, cols, 'spk_en')
-            spk_en = SPEAKER_ID_SUFFIX_RE.sub('', str(spk_en_raw).strip()) if spk_en_raw else spk_jp
+            if spk_en_raw:
+                spk_en_tag = str(spk_en_raw).strip().replace('＠', '@').rsplit('@', 1)[-1]
+                spk_en = SPEAKER_ID_SUFFIX_RE.sub('', spk_en_tag)
+            else:
+                spk_en = spk_jp
 
             if prefix_mode and spk_jp:
                 if jp.startswith(spk_jp + '「'):

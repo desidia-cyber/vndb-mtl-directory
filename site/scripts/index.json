@@ -369,6 +369,19 @@
    "updated": "2026-12-08"
   },
   {
+   "id": "eve-rebirth-terror",
+   "vid": "v24798",
+   "title": "EVE rebirth terror",
+   "releases": [
+    "r173093"
+   ],
+   "note": "English patch v1.0",
+   "lines": 30068,
+   "chapters": 6,
+   "added": "2026-12-21",
+   "updated": "2026-12-21"
+  },
+  {
    "id": "eve-zero",
    "vid": "v2709",
    "title": "EVE ZERO",
