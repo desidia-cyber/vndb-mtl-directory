@@ -15,6 +15,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
@@ -520,6 +521,9 @@ function downloadAndExtractTables(workDir) {
     'tags',
     'tags_parents',
     'tags_vn',
+    'chars',
+    'chars_names',
+    'chars_vns',
   ];
 
   // List archive members so optional tables never fail extraction
@@ -543,6 +547,87 @@ function downloadAndExtractTables(workDir) {
     ['--use-compress-program=zstd', '-xf', archivePath, '-C', workDir, ...toExtract],
     { stdio: 'inherit' }
   );
+}
+
+// VNDB text -> plain text: spoilers and source credits dropped, BBCode and links removed
+function cleanDescription(raw, max) {
+  const text = String(raw || '')
+    .replace(/\[spoiler\][\s\S]*?(?:\[\/spoiler\]|$)/gi, '')
+    .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, '$1')
+    .replace(/\[(?:from|translated|edited|taken|based|source)\b[^\]]*\]/gi, '')
+    .replace(/\[\/?(?:url|b|i|u|s|raw|code|quote)[^\]]*\]/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+}
+
+/**
+ * Story context for the LLM eval packets: synopsis and spoiler-free cast of every VN that has a
+ * hosted script. Written to script-context.json as { [vid]: { desc, cast: [{ name, latin, sex, role }] } }.
+ */
+async function writeScriptContext(workDir, outDir) {
+  const scriptIndex = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'site', 'scripts', 'index.json');
+  if (!fs.existsSync(scriptIndex)) return;
+  const out = {};
+  for (const s of JSON.parse(fs.readFileSync(scriptIndex, 'utf8')).scripts || []) {
+    if (!s.url) out[s.vid] = { desc: '', cast: [] };
+  }
+
+  const vCol = readHeaderMap(workDir, 'vn');
+  if (vCol.description !== undefined) {
+    await readTsv(path.join(workDir, 'db', 'vn'), (cols) => {
+      const ctx = out[cols[vCol.id]];
+      if (ctx) ctx.desc = cleanDescription(unescapePg(cols[vCol.description]), 1200);
+    });
+  }
+
+  if (['chars', 'chars_names', 'chars_vns'].every((t) => hasTable(workDir, t))) {
+    const roleOrder = ['main', 'primary', 'side', 'appears'];
+    /** @type {Map<string, Map<string, any>>} vid -> cid -> cast member */
+    const castByVn = new Map();
+    /** @type {Map<string, { name: string, latin: string, sex: string }>} */
+    const people = new Map();
+    const cvCol = readHeaderMap(workDir, 'chars_vns');
+    await readTsv(path.join(workDir, 'db', 'chars_vns'), (cols) => {
+      const vid = cols[cvCol.vid];
+      if (!out[vid] || cols[cvCol.spoil] !== '0') return;
+      const cid = cols[cvCol.id];
+      if (!people.has(cid)) people.set(cid, { name: '', latin: '', sex: '' });
+      if (!castByVn.has(vid)) castByVn.set(vid, new Map());
+      const cast = castByVn.get(vid);
+      const role = cols[cvCol.role];
+      // One row per release: keep the most prominent role
+      if (!cast.has(cid) || roleOrder.indexOf(role) < roleOrder.indexOf(cast.get(cid))) cast.set(cid, role);
+    });
+    const cCol = readHeaderMap(workDir, 'chars');
+    await readTsv(path.join(workDir, 'db', 'chars'), (cols) => {
+      const p = people.get(cols[cCol.id]);
+      if (!p) return;
+      // Leave sex out when it is a plot twist: either pronoun can then be right
+      const twist = cCol.spoil_sex !== undefined && cols[cCol.spoil_sex] !== '\\N' && cols[cCol.spoil_sex] !== cols[cCol.sex];
+      const sex = cols[cCol.sex];
+      if (!twist && (sex === 'm' || sex === 'f')) p.sex = sex;
+    });
+    const cnCol = readHeaderMap(workDir, 'chars_names');
+    await readTsv(path.join(workDir, 'db', 'chars_names'), (cols) => {
+      const p = people.get(cols[cnCol.id]);
+      if (!p || (p.name && cols[cnCol.lang] !== 'ja')) return;
+      p.name = unescapePg(cols[cnCol.name]);
+      p.latin = unescapePg(cols[cnCol.latin]);
+    });
+    for (const [vid, cast] of castByVn) {
+      out[vid].cast = [...cast]
+        .map(([cid, role]) => ({ ...people.get(cid), role }))
+        .filter((c) => c.name)
+        .sort((a, b) => roleOrder.indexOf(a.role) - roleOrder.indexOf(b.role))
+        .slice(0, 24);
+    }
+  }
+
+  const file = path.join(outDir, 'script-context.json');
+  fs.writeFileSync(file, JSON.stringify(out));
+  console.log(`Wrote ${file} (${Object.keys(out).length} VNs with scripts)`);
 }
 
 async function main() {
@@ -1101,6 +1186,8 @@ async function main() {
     const firstPayload = buildFirstPage(catalogPayload, usedTags, Buffer.byteLength(catalogJson));
     fs.writeFileSync(path.join(outDir, 'first.json'), JSON.stringify(firstPayload));
     console.log(`Wrote first.json (${firstPayload.vns.length} VNs, ${(Buffer.byteLength(JSON.stringify(firstPayload)) / 1024).toFixed(1)} KB)`);
+
+    await writeScriptContext(workDir, outDir);
 
     const indexPath = path.join(outDir, 'mtl-index.json');
     const indexPayload = {

@@ -118,7 +118,7 @@ self.addEventListener('fetch', (event) => {
   const scope = new URL(self.registration.scope);
   if (!url.pathname.startsWith(scope.pathname)) return;
   const rel = url.pathname.slice(scope.pathname.length);
-  if (rel === 'sw.js') return;
+  if (rel === 'sw.js' || rel.endsWith('.txt')) return; // eval packets: always the current one
 
   if (req.mode === 'navigate') {
     if (rel !== '' && rel !== 'index.html') return;

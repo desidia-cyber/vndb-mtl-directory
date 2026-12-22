@@ -3038,21 +3038,40 @@
       return Boolean(r.entry);
     }
 
-    function buildLlmPrompt() {
-      if (!r.entry) return '';
+    // The pre-built packet for what is open now, and a short prompt with its link as a fallback
+    function llmPacket() {
+      if (!r.entry) return null;
       const base = new URL('.', location.href).href.replace(/\/+$/, '');
       const vn = state.vns.find((v) => v.id === r.entry.vid);
       const title = (vn && vn.t) || r.entry.title || r.entry.id;
       if (r.cmpEntry) {
-        const siblings = localScriptsForVid(r.entry.vid).map((s) => s.id);
-        const iA = siblings.indexOf(r.entry.id);
-        const iB = siblings.indexOf(r.cmpEntry.id);
-        const [first, second] = iA >= 0 && iB >= 0 && iB < iA ? [r.cmpEntry.id, r.entry.id] : [r.entry.id, r.cmpEntry.id];
-        const url = `${base}/scripts/compare/${encodeURIComponent(first)}__${encodeURIComponent(second)}.txt`;
-        return `Fetch ${url} and compare both English translations of "${title}" side by side (accuracy, naturalness, consistency, technical health, and which one is better to read).`;
+        const url = `${base}/scripts/compare/${encodeURIComponent(r.entry.id)}__${encodeURIComponent(r.cmpEntry.id)}.txt`;
+        return { url, prompt: `Fetch ${url}, read it to the end, and compare the two English translations of "${title}" as its task section describes.` };
       }
       const url = `${base}/scripts/${encodeURIComponent(r.entry.id)}/eval.txt`;
-      return `Fetch ${url} and evaluate the translation quality of "${title}" (accuracy, naturalness, consistency, technical health, and overall verdict).`;
+      return { url, prompt: `Fetch ${url}, read it to the end, and evaluate the English translation of "${title}" as its task section describes.` };
+    }
+
+    async function fetchPacket(url) {
+      const resp = await fetch(url);
+      const text = resp.ok ? await resp.text() : '';
+      if (!text.startsWith('# Task')) throw new Error(`No eval packet at ${url}`);
+      return text;
+    }
+
+    // Copies text that is still loading. Safari only allows this when the write starts within the
+    // click itself, so the promise goes to the clipboard; browsers without support wait for the text.
+    async function copyWhenReady(textPromise) {
+      if (window.ClipboardItem && navigator.clipboard.write) {
+        try {
+          const blob = textPromise.then((t) => new Blob([t], { type: 'text/plain' }));
+          await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })]);
+          return;
+        } catch {
+          // fall through: writeText below, or the caller handles the failed download
+        }
+      }
+      await navigator.clipboard.writeText(await textPromise);
     }
 
     function wire() {
@@ -3074,20 +3093,27 @@
       if (x.copyLlm) {
         let copyTimer = null;
         x.copyLlm.addEventListener('click', async () => {
-          const prompt = buildLlmPrompt();
-          if (!prompt) return;
+          const packet = llmPacket();
+          if (!packet) return;
           const label = x.copyLlm.querySelector('span');
-          try {
-            await navigator.clipboard.writeText(prompt);
-            x.copyLlm.classList.add('copied');
-            if (label) label.textContent = 'Copied prompt!';
+          const show = (text, copied) => {
+            x.copyLlm.classList.toggle('copied', copied);
+            if (label) label.textContent = text;
             clearTimeout(copyTimer);
-            copyTimer = setTimeout(() => {
-              x.copyLlm.classList.remove('copied');
-              if (label) label.textContent = 'Copy for LLM';
-            }, 1800);
+            if (copied) copyTimer = setTimeout(() => show('Copy for LLM', false), 2500);
+          };
+          show('Copying…', false);
+          try {
+            await copyWhenReady(fetchPacket(packet.url));
+            show('Copied! Paste into any LLM', true);
           } catch {
-            window.prompt('Copy this prompt for your LLM agent:', prompt);
+            try {
+              await navigator.clipboard.writeText(packet.prompt);
+              show('Copied link prompt', true);
+            } catch {
+              show('Copy for LLM', false);
+              window.prompt('Copy this prompt for your LLM:', packet.prompt);
+            }
           }
         });
       }

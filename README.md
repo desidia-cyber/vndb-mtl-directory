@@ -14,10 +14,12 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
    - `site/data/first.json` — first page of the default view, so results appear before the catalog finishes downloading
    - `site/data/tags.json` / `site/data/tag-desc.json` — tag tree, and tag descriptions (loaded last)
    - `site/data/mtl-index.json` — compact index compatible with the optional userscript
-3. [`scripts/optimize-site.mjs`](./scripts/optimize-site.mjs) minifies the JS/CSS (esbuild), inlines the CSS into the page, and stamps the service worker with the build version.
+   - `site/data/script-context.json` — synopsis and cast of the VNs with a hosted script, for the LLM eval packets
+3. [`scripts/build-eval-packets.mjs`](./scripts/build-eval-packets.mjs) writes a self-contained evaluation prompt for every hosted script (`site/scripts/<id>/eval.txt`) and every pair of scripts of one VN (`site/scripts/compare/`). The reader's **Copy for LLM** button copies that text: task and score scale, story and cast, checks of the whole script, and about 500 lines sampled evenly from start to end. AI model names are left out so they don't bias the judge.
+4. [`scripts/optimize-site.mjs`](./scripts/optimize-site.mjs) minifies the JS/CSS (esbuild), inlines the CSS into the page, and stamps the service worker with the build version.
    - If a change breaks tabs still running the previous version (renamed files, new data formats), bump `RELOAD_EPOCH` in [`site/sw.js`](./site/sw.js). Open tabs then reload once on their own when the new version arrives, so visitors don't need to hard-refresh.
-4. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
-5. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
+5. GitHub Actions deploys `site/` directly to **GitHub Pages** (`https://<your-username>.github.io/<repo-name>/`).
+6. All searching, filtering, sorting, and pagination run **instantly in the user's browser** with **zero live requests to VNDB's API or `query.vndb.org`**.
 
 ## Website Features
 
