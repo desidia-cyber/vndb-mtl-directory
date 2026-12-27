@@ -417,6 +417,23 @@ function extractModelsFromNotes(rawNotes) {
   if (/\blm[\s-]?studio\b/i.test(text)) found.add('LM Studio (local LLM)');
   if (/\bkobold[\s-]?cpp\b/i.test(text)) found.add('KoboldCpp (local LLM)');
 
+  // --- Gemini codenames written without "Gemini" ("Neon for proofreading") ---
+  // They are ordinary words too, so require the capitalised form and another sign of AI use,
+  // and skip known titles ("Neon Genesis", "Neon White", "Noise of Neon").
+  if (found.size || /\bllms?\b|\bgoogle\b/i.test(text)) {
+    const ver = /\bgemini[\s-]*4(?![.\d])/i.test(text) ? '4 ' : '';
+    for (const m of text.matchAll(/(?<!\bof )\b(Neon|Argon|Carbon|Hydrogen)\b(?! (?:Genesis|White)\b)/g)) {
+      const tier = m[1];
+      if (![...found].some((x) => x.startsWith('Gemini') && x.endsWith(tier))) {
+        found.add(`Gemini ${ver}${tier}`);
+      }
+    }
+    if ([...found].some((x) => /^Gemini.*(?:Neon|Argon|Carbon|Hydrogen)$/.test(x))) {
+      found.delete('Gemini');
+      found.delete('Gemini 4');
+    }
+  }
+
   // --- Notes that clearly say an LLM was used but never name it ---
   if (!found.size && /\bllms?\b|\bllm[\s-](?:translated|translation|refined|based|made)\b/i.test(text)) {
     found.add('Unnamed LLM');
