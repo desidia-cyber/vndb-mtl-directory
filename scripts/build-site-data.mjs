@@ -48,7 +48,11 @@ function loadOverrides(overridesPath) {
 }
 
 function cleanModelName(name) {
-  return String(name || '').trim().replace(/\s+/g, ' ');
+  return String(name || '')
+    .trim()
+    .replace(/\s+/g, ' ')
+    // These codenames only exist in Gemini 4: keep one filter entry per model
+    .replace(/^Gemini (Neon|Argon|Carbon|Hydrogen)$/i, 'Gemini 4 $1');
 }
 
 function modelFamily(modelName) {
@@ -421,12 +425,8 @@ function extractModelsFromNotes(rawNotes) {
   // They are ordinary words too, so require the capitalised form and another sign of AI use,
   // and skip known titles ("Neon Genesis", "Neon White", "Noise of Neon").
   if (found.size || /\bllms?\b|\bgoogle\b/i.test(text)) {
-    const ver = /\bgemini[\s-]*4(?![.\d])/i.test(text) ? '4 ' : '';
     for (const m of text.matchAll(/(?<!\bof )\b(Neon|Argon|Carbon|Hydrogen)\b(?! (?:Genesis|White)\b)/g)) {
-      const tier = m[1];
-      if (![...found].some((x) => x.startsWith('Gemini') && x.endsWith(tier))) {
-        found.add(`Gemini ${ver}${tier}`);
-      }
+      found.add(`Gemini 4 ${m[1]}`);
     }
     if ([...found].some((x) => /^Gemini.*(?:Neon|Argon|Carbon|Hydrogen)$/.test(x))) {
       found.delete('Gemini');
