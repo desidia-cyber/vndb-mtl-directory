@@ -532,6 +532,7 @@ function downloadAndExtractTables(workDir) {
     'releases_vn',
     'releases',
     'releases_platforms',
+    'entry_meta',
     'vn',
     'vn_titles',
     'images',
@@ -798,6 +799,19 @@ async function main() {
       }
     });
     console.log(`Detected AI/MT model info on ${releasesWithModels.toLocaleString()} MTL releases.`);
+
+    // Optional: db/entry_meta -> the day each MTL release was added to VNDB (not its release date)
+    /** @type {Map<string, number>} rid -> YYYYMMDD */
+    const relAdded = new Map();
+    if (hasTable(workDir, 'entry_meta')) {
+      const emCol = readHeaderMap(workDir, 'entry_meta');
+      if (emCol.created !== undefined) {
+        await readTsv(path.join(workDir, 'db', 'entry_meta'), (cols) => {
+          const rid = cols[emCol.id];
+          if (mtlReleaseLangs.has(rid)) relAdded.set(rid, toIntDate(cols[emCol.created]));
+        });
+      }
+    }
 
     // 4. Optional: db/releases_platforms -> platforms per MTL VN
     /** @type {Map<string, Set<string>>} */
@@ -1192,6 +1206,7 @@ async function main() {
         models: modelCounts,
         modelFamilies: familyCounts,
       },
+      recent: buildRecent(vnsOut, { vnMtlRelLinks, mtlReleaseLangs, mtlReleaseMeta, relAdded, overrides }),
       vns: vnsOut,
     };
     const catalogJson = JSON.stringify(catalogPayload);
@@ -1230,6 +1245,54 @@ async function main() {
       fs.rmSync(workDir, { recursive: true, force: true });
     }
   }
+}
+
+/**
+ * "Recently added to VNDB" lists, per MTL language plus 'all': newest additions first, one row
+ * per VN. Other releases of that VN added within a week of the newest one are folded into its row.
+ * Releases get added long after they came out, and the default sort (release date) buries those.
+ * Row: r = release, v = VN, t = VN title, rt = release title, a = added, d = released (YYYYMMDD),
+ * l = MTL languages, m = models, x = other release IDs in the row.
+ */
+const RECENT_SIZE = 30;
+const RECENT_PREVIEW_SIZE = 10; // rows shown before "Show more"; same number in app.js
+function buildRecent(vns, { vnMtlRelLinks, mtlReleaseLangs, mtlReleaseMeta, relAdded, overrides }) {
+  const day = (n) => Date.UTC(Math.floor(n / 10000), (Math.floor(n / 100) % 100) - 1, n % 100) / 864e5;
+  const all = [];
+  for (const vn of vns) {
+    const vnModels = (overrides.vns[vn.id] || []).map(cleanModelName).filter(Boolean);
+    for (const { rid } of vnMtlRelLinks.get(vn.id) || []) {
+      const added = relAdded.get(rid);
+      const meta = mtlReleaseMeta.get(rid);
+      if (!added || !meta) continue;
+      all.push({ rid, vn, added, meta, models: meta.models.length ? meta.models : vnModels });
+    }
+  }
+  // Same day: a higher release ID was added later
+  all.sort((a, b) => b.added - a.added || Number(b.rid.slice(1)) - Number(a.rid.slice(1)));
+
+  const out = {};
+  for (const { rid, vn, added, meta, models } of all) {
+    const titles = mtlReleaseLangs.get(rid);
+    for (const lang of ['all', ...titles.keys()]) {
+      const rows = out[lang] || (out[lang] = new Map());
+      const row = rows.get(vn.id);
+      if (row) {
+        if (row.r === rid || day(row.a) - day(added) > 7) continue;
+        (row.x || (row.x = [])).push(rid);
+        row.m = [...new Set([...(row.m || []), ...models])];
+        row.l = [...new Set([...row.l, ...titles.keys()])];
+      } else if (rows.size < RECENT_SIZE) {
+        const title = (lang !== 'all' && titles.get(lang)) || [...titles.values()].find(Boolean) || meta.title || '';
+        rows.set(vn.id, {
+          r: rid, v: vn.id, t: vn.t, rt: title.slice(0, 100), a: added, d: meta.released,
+          l: [...titles.keys()], m: [...models],
+        });
+      }
+    }
+  }
+  for (const lang of Object.keys(out)) out[lang] = [...out[lang].values()];
+  return out;
 }
 
 /**
@@ -1276,6 +1339,7 @@ function buildFirstPage(catalog, usedTags, catalogBytes) {
     catalogBytes,
     stats: catalog.stats,
     platCounts,
+    recent: { [lang]: (catalog.recent[lang] || []).slice(0, RECENT_PREVIEW_SIZE) },
     tags,
     // Only what a result card needs: the first 7 tags are shown, filtering waits for the full catalog
     vns: top.map(({ vn }) => {

@@ -110,6 +110,8 @@
 
   const ADMIN_DRAFT_KEY = 'vndb_mtl_admin_drafts_v1';
   const BLUR_PREF_KEY = 'vndb_mtl_blur_nsfw_v1';
+  const RECENT_PREF_KEY = 'vndb_mtl_recent_closed_v1';
+  const RECENT_SHOWN = 10; // rows before "Show more"; same number as RECENT_PREVIEW_SIZE in the build
   const THEME_PREF_KEY = 'vndb_mtl_theme_v1';
   const BLUR_PREF_TTL_MS = 24 * 60 * 60 * 1000;
   const RAW_OVERRIDES_URL =
@@ -124,6 +126,8 @@
   const state = {
     catalog: null,
     preview: null, // { lang, total, pct } while only data/first.json is loaded
+    recent: {}, // lang -> releases by the day they were added to VNDB, newest first
+    recentOpen: false, // "Show more" pressed
     tagDescs: null, // id -> description, from data/tag-desc.json (loaded after the catalog)
     vns: [],
     tags: {},
@@ -896,6 +900,7 @@
 
   function applyFilters(resetPage = true) {
     if (resetPage) state.page = 1;
+    renderRecent();
     if (state.preview && !previewCovers()) {
       state.filtered = [];
       updateResetBtn();
@@ -1059,6 +1064,87 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
       });
     });
+  }
+
+  // "Recently added to VNDB" panel. Follows the language selector only, not the other filters.
+  let recentHtml = '';
+  function renderRecent() {
+    const card = document.getElementById('recent-card');
+    const rows = state.recent[state.lang] || [];
+    card.classList.toggle('hidden', !rows.length);
+    if (!rows.length) return;
+
+    const dayMs = (n) => Date.UTC(Math.floor(n / 10000), (Math.floor(n / 100) % 100) - 1, n % 100);
+    const html = rows
+      .slice(0, state.recentOpen ? rows.length : RECENT_SHOWN)
+      .map((row) => {
+        const added = new Date(dayMs(row.a)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        // Out for over a week before it was added: easy to miss in the date-sorted results.
+        // Unknown parts of a date are 99 (or 00): count from the end of that month or year.
+        const y = Math.floor(row.d / 10000);
+        const m = Math.floor(row.d / 100) % 100;
+        const day = row.d % 100;
+        const out = m < 1 || m > 12 ? Date.UTC(y, 11, 31) : day < 1 || day > 31 ? Date.UTC(y, m, 0) : dayMs(row.d);
+        const late = row.d > 0 && dayMs(row.a) - out > 7 * 864e5;
+        const models = getReleaseModels([row.r, '', 0, 0, 0, 0, row.m])
+          .map((m) => `<button type="button" class="model-badge" data-model="${esc(m)}" title="Filter by model: ${esc(m)}">${esc(m)}</button>`)
+          .join('');
+        const others = row.x && row.x.length
+          ? `<span class="recent-extra" title="Also added: ${esc(row.x.join(', '))}">+${row.x.length}</span>`
+          : '';
+        const langs = state.lang === 'all' ? `<span class="recent-extra" title="${esc(row.l.map(langName).join(', '))}">${esc(row.l.slice(0, 4).join(', ').toUpperCase())}${row.l.length > 4 ? '…' : ''}</span>` : '';
+        return `<li class="recent-row">
+          <time class="recent-added" title="Added to VNDB on ${formatIntDate(row.a)}">${added}</time>
+          <a class="recent-title" href="https://vndb.org/${esc(row.r)}" target="_blank" rel="noopener" title="${esc(`${row.t}\n${row.r}: ${row.rt}`)}">${esc(row.t)}</a>
+          ${others}${langs}
+          <span class="recent-models">${models}</span>
+          <span class="recent-date${late ? ' late' : ''}" title="${late ? 'Release date, well before it was added to VNDB' : 'Release date'}">${formatIntDate(row.d)}</span>
+        </li>`;
+      })
+      .join('');
+    // Runs on every filter change: leave the DOM (and keyboard focus) alone when nothing changed
+    if (html !== recentHtml) {
+      recentHtml = html;
+      document.getElementById('recent-list').innerHTML = html;
+    }
+    const more = document.getElementById('recent-more');
+    more.classList.toggle('hidden', rows.length <= RECENT_SHOWN);
+    more.setAttribute('aria-expanded', String(state.recentOpen));
+    more.textContent = state.recentOpen ? 'Show fewer' : `Show ${rows.length - RECENT_SHOWN} more`;
+  }
+
+  function setupRecent() {
+    const card = document.getElementById('recent-card');
+    try {
+      if (localStorage.getItem(RECENT_PREF_KEY) === '1') card.open = false;
+    } catch {
+      // storage unavailable: keep it open
+    }
+    card.addEventListener('toggle', () => {
+      try {
+        if (card.open) localStorage.removeItem(RECENT_PREF_KEY);
+        else localStorage.setItem(RECENT_PREF_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
+    });
+    document.getElementById('recent-more').addEventListener('click', () => {
+      state.recentOpen = !state.recentOpen;
+      renderRecent();
+    });
+    document.getElementById('recent-list').addEventListener('click', (event) => {
+      const badge = event.target.closest('.model-badge');
+      if (badge) filterByModel(badge.dataset.model);
+    });
+  }
+
+  function filterByModel(m) {
+    if (!m) return;
+    const val = `mod:${m}`;
+    msModel.ensure(val, m);
+    state.model = val;
+    msModel.sync();
+    applyFilters(true);
   }
 
   function renderResults() {
@@ -1259,15 +1345,7 @@
       });
     });
     el.container.querySelectorAll('.model-badge').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const m = btn.dataset.model;
-        if (!m) return;
-        const val = `mod:${m}`;
-        msModel.ensure(val, m);
-        state.model = val;
-        msModel.sync();
-        applyFilters(true);
-      });
+      btn.addEventListener('click', () => filterByModel(btn.dataset.model));
     });
 
     el.container.querySelectorAll('.admin-tag-btn').forEach((btn) => {
@@ -3447,6 +3525,7 @@
       }
     });
 
+    setupRecent();
     setupTagAutocomplete();
     setupTagBrowser();
   }
@@ -3504,6 +3583,7 @@
   function showPreview(first) {
     state.preview = { lang: first.lang || 'en', total: first.total || first.vns.length, pct: 0 };
     buildTagTaxonomy(first.tags || {});
+    state.recent = first.recent || {};
     state.vns = first.vns.map(prepVn);
     populateDropdowns(first);
     syncControlsFromState();
@@ -3523,6 +3603,7 @@
     state.catalog = catalog;
     state.preview = null;
     buildTagTaxonomy((tagsPayload && tagsPayload.tags) || catalog.tags || {});
+    state.recent = catalog.recent || {};
     state.vns = (catalog.vns || []).map(prepVn);
 
     const platCounts = {};

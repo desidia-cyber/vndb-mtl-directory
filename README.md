@@ -27,6 +27,7 @@ This project provides a **free, self-updating static website hosted on GitHub Pa
 - **Language selector**: Defaults to English (`en`), with every MTL language on VNDB and live VN counts.
 - **MTL-Only filter**: Isolate VNs whose *only* translation in that language is MTL (no complete human translation exists yet; partial human TLs don't count, since they may never be finished).
 - **Released only by default**: Announced MTL releases with a future or TBA date are hidden, so they don't crowd the top of the list. Turn off **Already released only** to see them.
+- **Recently added to VNDB**: a compact panel of the newest entries by the day they were added to VNDB, so releases added long after they came out don't get lost in the date-sorted list (those have their release date highlighted).
 - **Rich filters**: Release type (complete / patch / standalone / fan / official translation), VN length, platform, minimum Bayesian rating, minimum vote count, and interactive tag include/exclude (`-TagName`).
 - **Grid & Table views**, **NSFW cover blur** (on by default, click any cover to reveal), and **shareable URL filters**.
 - **Fast on slow connections (even 2G)**: the first page of results comes from a ~13 KB snapshot (`data/first.json`) and shows in a few seconds, while the full catalog streams in behind it with a progress readout. Covers use VNDB's 256px thumbnails, tag descriptions load last, and a service worker makes repeat visits instant and lets the site work offline.
