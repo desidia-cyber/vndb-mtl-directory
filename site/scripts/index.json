@@ -1027,6 +1027,16 @@
    "updated": "2026-12-06"
   },
   {
+   "id": "mao-rance-x",
+   "vid": "v20802",
+   "title": "Rance X",
+   "releases": [
+    "r175076"
+   ],
+   "url": "https://mao-tls.github.io/rance-x/script/",
+   "source": "MAO Translations"
+  },
+  {
    "id": "refrain-blue",
    "vid": "v203",
    "title": "Refrain Blue",
